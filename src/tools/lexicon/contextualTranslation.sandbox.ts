@@ -1,4 +1,7 @@
-import { getContextualTranslation } from "./contextualTranslation.js";
+import {
+  formatEnglishAnswer,
+  getContextualTranslation,
+} from "./contextualTranslation.js";
 
 const cases = [
   {
@@ -21,14 +24,10 @@ const cases = [
     es: "No lo hagas **por** mí.",
     en: "Don't do it for me.",
   },
-  {
-    es: "Volvió del viaje **de** Madrid.",
-    en: "He came back from the trip from Madrid.",
-  },
 ] as const;
 
 console.log(
-  `LLM: ${process.env.LLM_PROVIDER ?? "openai"} / ${process.env.LLM_MODEL ?? "(default)"}\n`,
+  `LLM: ${process.env.LLM_PROVIDER ?? "openai"} / ${process.env.LLM_MODEL ?? "(default)"}\n`
 );
 
 for (const [i, c] of cases.entries()) {
@@ -40,6 +39,6 @@ for (const [i, c] of cases.entries()) {
     english: c.en,
   });
   console.log("es:", result.spanish);
-  console.log("en:", result.english);
+  console.log("en:", formatEnglishAnswer(result));
   console.log();
 }

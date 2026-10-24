@@ -1,4 +1,4 @@
-import { generateObject as aiGenerateObject } from "ai";
+import { generateText, Output } from "ai";
 import type { z } from "zod";
 
 import { getLanguageModel } from "./config.js";
@@ -11,12 +11,12 @@ export async function generateObject<T extends z.ZodTypeAny>(
     temperature?: number;
   },
 ): Promise<z.infer<T>> {
-  const { object } = await aiGenerateObject({
+  const { output } = await generateText({
     model: getLanguageModel(),
-    schema,
+    output: Output.object({ schema }),
     system: options.system,
     prompt: options.prompt,
     temperature: options.temperature,
   });
-  return object as z.infer<T>;
+  return output as z.infer<T>;
 }
