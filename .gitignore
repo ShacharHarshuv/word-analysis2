@@ -7,3 +7,4 @@ corpus/_preview/
 *.log
 .env
 .env.*
+.history/

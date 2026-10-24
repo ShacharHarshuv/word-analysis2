@@ -1,3 +1,5 @@
+import "../../loadEnv.js";
+
 import { randomInt } from "node:crypto";
 import { execFile } from "node:child_process";
 import { createReadStream } from "node:fs";
