@@ -5,7 +5,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "start": "tsx"
+    "start": "tsx",
+    "index-corpus": "tsx src/scripts/index-corpus.ts",
+    "sandbox:randomSentencePair": "tsx src/tools/corpus/randomSentencePair.sandbox.ts"
   },
   "devDependencies": {
     "@types/node": "^22.15.29",

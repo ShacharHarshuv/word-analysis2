@@ -1,5 +1,9 @@
 node_modules/
 dist/
+corpus/.index/
+corpus/OpenSubtitles.en-es.en
+corpus/OpenSubtitles.en-es.es
+corpus/_preview/
 *.log
 .env
 .env.*
