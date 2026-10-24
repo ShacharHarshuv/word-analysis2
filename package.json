@@ -8,7 +8,8 @@
     "start": "tsx",
     "index-corpus": "tsx src/scripts/index-corpus.ts",
     "sandbox:randomSentencePair": "tsx src/tools/corpus/randomSentencePair.sandbox.ts",
-    "sandbox:contextualTranslation": "tsx src/tools/lexicon/contextualTranslation.sandbox.ts"
+    "sandbox:contextualTranslation": "tsx src/tools/lexicon/contextualTranslation.sandbox.ts",
+    "sandbox:markWordOccurrences": "tsx src/tools/lexicon/markWordOccurrences.sandbox.ts"
   },
   "devDependencies": {
     "@types/node": "^22.15.29",
