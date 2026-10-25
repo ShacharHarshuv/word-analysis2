@@ -1,8 +1,8 @@
 import { getRandomSentencePair } from "../corpus/randomSentencePair.js";
 import {
-  formatEnglishAnswer,
-  getContextualTranslation,
-} from "./contextualTranslation.js";
+  getContextualLexicon,
+  logContextualLexiconAnswers,
+} from "./contextualLexicon.js";
 import { markWordOccurrences } from "./markWordOccurrences.js";
 
 const targetPairs = 3;
@@ -28,22 +28,12 @@ while (pairs < targetPairs) {
     console.log("ES:", spanishMarked);
     console.log("EN:", pair.english);
 
-    const result = await getContextualTranslation({
+    const { translation, example } = await getContextualLexicon({
       spanishMarked,
       english: pair.english,
     });
 
-    console.log();
-    console.log("→ es:", result.spanish);
-    console.log("→ en:", formatEnglishAnswer(result));
-    console.log("→ example es:", result.simple_example_spanish);
-    console.log("→ example en:", result.simple_example_english);
-    if (result.simple_example_literal_translation !== null) {
-      console.log(
-        "→ example literal:",
-        result.simple_example_literal_translation,
-      );
-    }
+    logContextualLexiconAnswers(translation, example);
     console.log();
   }
 }

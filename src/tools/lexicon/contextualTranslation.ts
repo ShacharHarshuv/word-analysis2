@@ -12,8 +12,7 @@ export const contextualTranslationSchema = z.object({
   scratchpad: z
     .string()
     .describe(
-      "Briefly work out your answer before committing. Make sure your answer satisfy the conditions before committing.\n" +
-        "Pay special attention to the phase of picking the simple example. When you create the English translation of the simple example, do so naturally, ignoring the need to include the identified 'english' part. Then - see if the English part is included in the translation. If not, try to come up with a better example, until it works."
+      "Briefly work out your answer before committing. Make sure your answer satisfies the conditions before committing."
     ),
   spanish: z
     .string()
@@ -27,39 +26,38 @@ export const contextualTranslationSchema = z.object({
       "the part of the English translation that corresponds to the identified Spanish word or atomic phrase.\nEmpty if an English speaker can understand the Spanish if they drop this word, usually because the word has a grammar function that is not necessary in English. In this case populate"
     ),
   grammatical_function: z
-    .string()
+    .object({
+      short_explanation: z
+        .string()
+        .describe("Short explanation of the grammatical function"),
+      spanish_phrase: z
+        .string()
+        .describe(
+          "The shortest substring of the Spanish input that demonstrates the word. If the input is short, it may be the entire input, but shorter / simplify when possible"
+        ),
+      english_phrase: z
+        .string()
+        .describe(
+          "The translation of spanish_phrase, demonstrating the grammatical function"
+        ),
+    })
     .nullable()
     .describe(
       "Populate only when 'english' is empty" +
-        "\nShort description explaining the need for this word, despite it being dropped in English."
-    ),
-  simple_example_spanish: z
-    .string()
-    .describe(
-      "A simple using the spanish word or atomic phrase, in a context that will be translated to english in the same way as the input sentence pair. The example should be picked so that the English translation show the same meaning pairing as the example."
-    ),
-  simple_example_english: z
-    .string()
-    .describe(
-      "The simple example in english, demonstrating the identified translation of the spanish word or atomic phrase. Remember the translation must be natural and also include the identified 'english' part. If you find that it's not the case (and you're still on the scratchpad phase), try to come up with a better example."
-    ),
-  simple_example_literal_translation: z
-    .string()
-    .nullable()
-    .describe(
-      "In the case where it's hard to understand the Spanish given the English translation, you can optionally provide a literal translation of the Spanish here. Use null if not needed."
+        "\nIt should help us understand in what context the spanish word is dropped when translating to English."
     ),
 });
 
 export type ContextualTranslation = z.infer<typeof contextualTranslationSchema>;
 
 export function formatEnglishAnswer(
-  result: Pick<ContextualTranslation, "english" | "grammatical_function">
+  result: Pick<ContextualTranslation, "english" | "grammatical_function">,
 ): string {
   const english = result.english ?? "";
   if (result.grammatical_function === null) return english;
-  if (english === "") return `(${result.grammatical_function})`;
-  return `${english} (${result.grammatical_function})`;
+  const note = `(${result.grammatical_function.short_explanation})`;
+  if (english === "") return note;
+  return `${english} ${note}`;
 }
 
 const system = `
@@ -95,9 +93,13 @@ English: I'm hungry.
 
 It's also possible for the Spanish word to have meaning, but for English to Completely drop it. (Especially for grammar related words). In that case, keep English empty, and populate the grammatical_function field:
 
+Spanish: Este salón **de** café es famoso.
+English: This coffee house is famous.
+→ spanish: de, english: , grammatical_function: connects to halves of a compound noun (salón de café / coffee house)
+
 Spanish: Dije **que** sí.
 English: I said yes.
-→ spanish: que, english: , grammatical_function: at the beginning of a clause, like 'that'
+→ spanish: que, english: , grammatical_function: at the beginning of a clause, like 'that' (Dije que sí / I said yes)
 `;
 
 function buildPrompt(input: ContextualTranslationInput): string {
