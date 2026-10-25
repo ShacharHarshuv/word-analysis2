@@ -13,12 +13,12 @@ export const simpleExampleSchema = z.object({
   scratchpad: z
     .string()
     .describe(
-      "Work out a short Spanish example using the given word or phrase. Translate it to English naturally first, without forcing the identified English gloss. Check whether that natural translation still reflects the same meaning pairing; if not, try another example until it works."
+      "Work out a short Spanish example using the given word or phrase. Translate it to English naturally first, without forcing the identified English gloss. Check whether that natural translation still reflects the same meaning pairing; if not, try another example until it works. Make sure your example is a valid full sentence, not a noun phrase."
     ),
   spanish: z
     .string()
     .describe(
-      "A simple sentence using the given Spanish word or phrase, in a context that translates to English the same way as the identified pair"
+      "A simple sentence using the given Spanish word or phrase, in a context that translates to English the same way as the identified pair. Must be a sentence, not a noun phrase."
     ),
   english: z
     .string()
@@ -40,7 +40,11 @@ You help English-speaking students learn Spanish by coming up with simple exampl
 
 You are given a Spanish word or phrase and how it can map into English in a certain context.
 
-You need to come up with a simple example, that when translated naturally to English, will include the given English part, in a way that demonstrates how the Spanish meaning will be used in this case.
+You need to come up with a simple example, that when translated naturally to English, will include the given English part, in a way that demonstrates how the Spanish meaning will be used in this case. 
+
+The example must be at least a sentence (Not a noun phrase). 
+
+If you might be given a demonstration, that may or may not be a full sentence. In this case, see if you can think of a more common example. Then, make sure to put it in the context of a full sentence.
 
 Process:
 1. Draft a natural English translation of your Spanish example first.
