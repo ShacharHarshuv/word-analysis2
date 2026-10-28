@@ -25,7 +25,13 @@ export async function pickDictionaryDefinition(input: {
     },
     questions: {
       matching_sense: choice(
-        "Which dictionary sense best matches how `headword` is used in `spanish`, given `english`?",
+        "Which dictionary sense best matches how `headword` is used in `spanish`? " +
+          "In `english`, find the word or phrase that translates the emphasized token in `spanish`, when there is one. " +
+          "Use that English wording as a hint: when a sense's gloss or examples give an English equivalent (e.g. \"of\"), " +
+          "prefer senses whose equivalent appears in `english` at the matching spot. " +
+          "When `headword` has no separate equivalent in `english`, ignore the English-word hint and choose from context and the sense glosses. " +
+          "When one listed sense fits, pick that sense — not `no_sense_fits`. " +
+          "Pick `no_sense_fits` only when `headword`'s use here is not covered by any listed sense.",
         buildSenseCriteria(definitions)
       ),
     },
@@ -52,7 +58,8 @@ function buildSenseCriteria(definitions: DictionaryDefinition[]) {
     criteria[senseKey(index)] = formatSenseCriterion(def);
   }
   criteria[noSenseFitsKey] =
-    "None of the listed dictionary senses fit how `headword` is used in `spanish` with this `english` translation.";
+    "How `headword` is used in `spanish` here is not described by any listed sense. " +
+    "Do not pick this when a listed sense matches (including via an English equivalent in `english`, or compound-noun `de`).";
   return criteria;
 }
 

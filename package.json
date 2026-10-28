@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "node --import ./src/loadEnv.ts --import tsx --test src/**/*.test.ts",
     "build": "tsc",
     "start": "tsx",
     "index-corpus": "tsx src/scripts/index-corpus.ts",
