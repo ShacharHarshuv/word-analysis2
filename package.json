@@ -14,6 +14,7 @@
     "sandbox:markWordOccurrences": "tsx src/tools/lexicon/markWordOccurrences.sandbox.ts",
     "sandbox:contextualTranslationCorpus": "tsx src/tools/lexicon/contextualTranslationCorpus.sandbox.ts",
     "sandbox:dictionaryDefinitions": "tsx src/tools/lexicon/dictionaryDefinitions.sandbox.ts",
+    "sandbox:jev": "tsx src/tools/typesafe/jev.sandbox.ts",
     "sandbox:typesafeSmoke": "tsx src/tools/typesafe/typesafeSmoke.sandbox.ts"
   },
   "devDependencies": {

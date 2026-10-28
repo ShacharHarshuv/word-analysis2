@@ -22,7 +22,9 @@ const result = await buildCorpusWordCounts({
 });
 
 if (result.resumed) {
-  console.log("Resumed from last checkpoint.");
+  console.log("Resumed interrupted build from checkpoint (word_counts not cleared).");
+} else {
+  console.log("Started fresh build (cleared word_counts and checkpoint).");
 }
 
 console.log(

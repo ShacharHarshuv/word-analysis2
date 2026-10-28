@@ -69,7 +69,7 @@ async function scanFileForWords(
     maxLines?: number;
     startByte: bigint;
     linesAlreadyDone: number;
-    flush: () => void;
+    flush: (linesDoneInFile: number, resumeByte: bigint) => void;
     tick: (linesDoneInFile: number) => void;
   },
 ) {
@@ -99,7 +99,7 @@ async function scanFileForWords(
       linesInFile > options.linesAlreadyDone &&
       linesInFile % wordCountFlushIntervalLines === 0
     ) {
-      options.flush();
+      options.flush(linesInFile, nextResumeByte);
     }
 
     if (options.maxLines !== undefined && linesInFile >= options.maxLines) {
@@ -205,7 +205,7 @@ export async function buildCorpusWordCounts(
 
   const pending = new Map<string, number>();
   let linesProcessed = 0;
-  let progressDone =
+  const initialProgress =
     side === "both"
       ? spanishLinesDone + englishLinesDone
       : scanFiles[0]?.role === "spanish"
@@ -220,16 +220,30 @@ export async function buildCorpusWordCounts(
         hideCursor: true,
       })
     : undefined;
-  if (bar) {
-    bar.start(progressTotal, progressDone);
-  }
-
   const bumpProgress = (absoluteLine: number) => {
     if (bar) {
       bar.update(absoluteLine);
     }
     options.onProgress?.(absoluteLine, progressTotal);
   };
+
+  if (bar) {
+    bar.start(progressTotal, initialProgress);
+  }
+
+  function applyFileProgress(
+    role: ScanFile["role"],
+    linesDone: number,
+    resumeByte: bigint,
+  ) {
+    if (role === "spanish") {
+      spanishLinesDone = linesDone;
+      spanishResumeByte = resumeByte;
+    } else {
+      englishLinesDone = linesDone;
+      englishResumeByte = resumeByte;
+    }
+  }
 
   const persistCheckpoint = (checkpointFileIndex = fileIndex) => {
     flushToDb(pending, {
@@ -248,32 +262,27 @@ export async function buildCorpusWordCounts(
       file.role === "spanish" ? spanishLinesDone : englishLinesDone;
     const startByte =
       file.role === "spanish" ? spanishResumeByte : englishResumeByte;
+    const globalOffset =
+      fileIndex === 0 ? 0 : side === "both" ? spanishLinesDone : 0;
 
     const { totalTokens: fileTokens, linesInFile, nextResumeByte } =
       await scanFileForWords(file, pending, {
         maxLines: lineLimit,
         startByte,
         linesAlreadyDone,
-        flush: persistCheckpoint,
+        flush: (linesDoneInFile, resumeByte) => {
+          applyFileProgress(file.role, linesDoneInFile, resumeByte);
+          persistCheckpoint(fileIndex);
+        },
         tick: (linesDoneInFile) => {
-          const absolute =
-            progressDone - linesAlreadyDone + linesDoneInFile;
-          bumpProgress(absolute);
+          bumpProgress(globalOffset + linesDoneInFile);
         },
       });
 
     totalTokens += fileTokens;
     linesProcessed = linesInFile;
 
-    if (file.role === "spanish") {
-      spanishLinesDone = linesInFile;
-      spanishResumeByte = nextResumeByte;
-    } else {
-      englishLinesDone = linesInFile;
-      englishResumeByte = nextResumeByte;
-    }
-
-    progressDone += linesInFile - linesAlreadyDone;
+    applyFileProgress(file.role, linesInFile, nextResumeByte);
     persistCheckpoint(fileIndex + 1);
   }
 
