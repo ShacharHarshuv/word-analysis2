@@ -452,6 +452,53 @@ async function ensureIndex(corpusDir: string) {
   return meta;
 }
 
+export type CorpusIndexMeta = IndexMeta;
+
+export type CorpusTextPaths = {
+  englishPath: string;
+  spanishPath: string;
+};
+
+/** Moses paths from the corpus dir, or tab-extracted line files from an existing index. Never builds an index. */
+export async function getCorpusTextPaths(
+  corpusDir: string,
+): Promise<CorpusTextPaths> {
+  const sources = await resolveCorpusSources(corpusDir);
+  if (sources.kind === "moses") {
+    return {
+      englishPath: sources.englishPath,
+      spanishPath: sources.spanishPath,
+    };
+  }
+
+  const meta = await readMeta(path.join(corpusDir, indexDirName));
+  if (!meta) {
+    throw new Error(
+      "Tab-separated corpus needs a line index first. Run: npm run index-corpus",
+    );
+  }
+  return {
+    englishPath: meta.englishPath,
+    spanishPath: meta.spanishPath,
+  };
+}
+
+export async function getCorpusIndex(corpusDir: string) {
+  return ensureIndex(corpusDir);
+}
+
+export function readCorpusLineAt(
+  meta: CorpusIndexMeta,
+  side: "english" | "spanish",
+  lineIndex: number,
+): string {
+  const textPath =
+    side === "english" ? meta.englishPath : meta.spanishPath;
+  const offsetsPath =
+    side === "english" ? meta.englishOffsets : meta.spanishOffsets;
+  return readLineAt(textPath, offsetsPath, lineIndex).trim();
+}
+
 export async function getIndexedRandomPair(corpusDir: string) {
   const meta = await ensureIndex(corpusDir);
   const lineIndex = randomInt(meta.lineCount);
