@@ -16,9 +16,8 @@ Keep helpers **in the same file as the tool** when small, or in the same `src/to
 ## Corpus
 
 - Parallel Moses files: `OpenSubtitles.en-es.en` + `OpenSubtitles.en-es.es` (or `*.en-es.en.gz` / `.es.gz`).
-- First use builds `corpus/.index/` (byte-offset index). Full corpus is ~105M lines; one-time pass ~12–15 minutes.
+- First use builds `corpus/.index/` (byte-offset index). Full corpus is ~105M lines; one-time pass is a few minutes on fast storage.
 - `npm run index-corpus` — build/load index and print one random pair.
-- Optional: `CORPUS_MAX_LINES` caps how many lines are indexed (for experiments).
 
 ## TypeScript
 

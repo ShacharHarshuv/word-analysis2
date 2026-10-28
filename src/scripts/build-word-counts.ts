@@ -2,17 +2,14 @@ import "../loadEnv.js";
 
 import { buildCorpusWordCounts } from "../tools/corpus/wordFrequency.js";
 
-const maxLinesRaw =
-  process.env.WORD_COUNT_MAX_LINES ?? process.env.CORPUS_MAX_LINES;
+const maxLinesRaw = process.env.WORD_COUNT_MAX_LINES;
 const maxLines =
   maxLinesRaw !== undefined && maxLinesRaw !== ""
     ? Number.parseInt(maxLinesRaw, 10)
     : undefined;
 
 if (maxLinesRaw && (!maxLines || maxLines <= 0)) {
-  throw new Error(
-    "WORD_COUNT_MAX_LINES (or CORPUS_MAX_LINES) must be a positive integer when set",
-  );
+  throw new Error("WORD_COUNT_MAX_LINES must be a positive integer when set");
 }
 
 const result = await buildCorpusWordCounts({

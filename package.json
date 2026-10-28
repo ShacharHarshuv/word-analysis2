@@ -15,7 +15,8 @@
     "sandbox:contextualTranslationCorpus": "tsx src/tools/lexicon/contextualTranslationCorpus.sandbox.ts",
     "sandbox:dictionaryDefinitions": "tsx src/tools/lexicon/dictionaryDefinitions.sandbox.ts",
     "sandbox:jev": "tsx src/tools/typesafe/jev.sandbox.ts",
-    "sandbox:typesafeSmoke": "tsx src/tools/typesafe/typesafeSmoke.sandbox.ts"
+    "sandbox:typesafeSmoke": "tsx src/tools/typesafe/typesafeSmoke.sandbox.ts",
+    "sandbox:pickDictionaryDefinition": "tsx src/tools/typesafe/pickDictionaryDefinition.sandbox.ts"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",

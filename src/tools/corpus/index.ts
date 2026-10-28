@@ -1,5 +1,6 @@
 import "../../loadEnv.js";
 
+import { SingleBar } from "cli-progress";
 import { randomInt } from "node:crypto";
 import { execFile } from "node:child_process";
 import { createReadStream } from "node:fs";
@@ -8,7 +9,9 @@ import {
   createWriteStream,
   openSync,
   readSync,
+  renameSync,
   statSync,
+  unlinkSync,
   writeSync,
 } from "node:fs";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -17,14 +20,16 @@ import { promisify } from "node:util";
 import { createInterface } from "node:readline";
 import { createGunzip } from "node:zlib";
 
-import { byteLines, type LineRecord } from "./byteLines.js";
+import {
+  BufferedOffsetWriter,
+  scanLineStarts,
+  type LineStartRecord,
+} from "./byteLines.js";
 
 const execFileAsync = promisify(execFile);
 
 const indexDirName = ".index";
 const mosesZipName = "en-es.txt.zip";
-const progressInterval = 5_000_000;
-
 type CorpusSources =
   | { kind: "tab"; filePath: string }
   | { kind: "moses"; englishPath: string; spanishPath: string };
@@ -33,7 +38,6 @@ type SourceFingerprint = {
   kind: CorpusSources["kind"];
   paths: string[];
   mtimesMs: number[];
-  maxLines?: number;
 };
 
 type IndexMeta = {
@@ -57,27 +61,12 @@ async function fileMtimeMs(filePath: string) {
   return (await stat(filePath)).mtimeMs;
 }
 
-function parseMaxLines() {
-  const raw = process.env.CORPUS_MAX_LINES;
-  if (!raw) {
-    return undefined;
-  }
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return undefined;
-  }
-  return parsed;
-}
-
 async function fingerprintForSources(sources: CorpusSources) {
-  const maxLines = parseMaxLines();
-
   if (sources.kind === "tab") {
     return {
       kind: sources.kind,
       paths: [sources.filePath],
       mtimesMs: [await fileMtimeMs(sources.filePath)],
-      maxLines,
     } satisfies SourceFingerprint;
   }
 
@@ -88,7 +77,6 @@ async function fingerprintForSources(sources: CorpusSources) {
       await fileMtimeMs(sources.englishPath),
       await fileMtimeMs(sources.spanishPath),
     ],
-    maxLines,
   } satisfies SourceFingerprint;
 }
 
@@ -193,18 +181,70 @@ function appendOffset(fd: number, byteOffset: bigint) {
   writeSync(fd, buf);
 }
 
-type LineIteratorResult =
+type LineIteratorState =
   | { done: true }
-  | { done: false; value: LineRecord };
+  | { done: false; value: LineStartRecord };
 
-async function nextLine(
-  iterator: AsyncIterator<LineRecord, void, void>,
-): Promise<LineIteratorResult> {
-  const next = await iterator.next();
+function nextLineStart(
+  iterator: Generator<LineStartRecord, void, void>,
+): LineIteratorState {
+  const next = iterator.next();
   if (next.done) {
     return { done: true };
   }
   return { done: false, value: next.value };
+}
+
+function replaceIndexedFile(tmpPath: string, destPath: string) {
+  try {
+    unlinkSync(destPath);
+  } catch (error) {
+    if (
+      !(
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === "ENOENT"
+      )
+    ) {
+      throw error;
+    }
+  }
+  renameSync(tmpPath, destPath);
+}
+
+function createByteIndexProgressBar(totalBytes: number) {
+  const mbTotal = (totalBytes / (1024 * 1024)).toFixed(1);
+  const bar = new SingleBar({
+    format:
+      "Indexing corpus |{bar}| {percentage}% | {mbRead} / {mbTotal} MB read | ETA {eta_formatted}",
+    hideCursor: true,
+  });
+  bar.start(totalBytes, 0, { mbTotal, mbRead: "0.0" });
+  let lastTick = 0;
+
+  return {
+    tick(bytesRead: number) {
+      if (
+        bytesRead <= 0 ||
+        bytesRead - lastTick >= 64 * 1024 * 1024 ||
+        bytesRead >= totalBytes
+      ) {
+        bar.update(bytesRead, {
+          mbRead: (bytesRead / (1024 * 1024)).toFixed(1),
+          mbTotal,
+        });
+        lastTick = bytesRead;
+      }
+    },
+    stop(bytesRead: number) {
+      bar.update(Math.min(bytesRead, totalBytes), {
+        mbRead: (Math.min(bytesRead, totalBytes) / (1024 * 1024)).toFixed(1),
+        mbTotal,
+      });
+      bar.stop();
+    },
+  };
 }
 
 async function buildMosesOffsetIndex(
@@ -217,25 +257,32 @@ async function buildMosesOffsetIndex(
 
   const englishOffsetsPath = path.join(indexDir, "en.offsets");
   const spanishOffsetsPath = path.join(indexDir, "es.offsets");
-  const enOffsetFd = openSync(englishOffsetsPath, "w");
-  const esOffsetFd = openSync(spanishOffsetsPath, "w");
+  const englishOffsetsTmp = `${englishOffsetsPath}.tmp`;
+  const spanishOffsetsTmp = `${spanishOffsetsPath}.tmp`;
+  const enOffsets = new BufferedOffsetWriter(englishOffsetsTmp);
+  const esOffsets = new BufferedOffsetWriter(spanishOffsetsTmp);
 
-  const englishReader = byteLines(englishPath)[Symbol.asyncIterator]();
-  const spanishReader = byteLines(spanishPath)[Symbol.asyncIterator]();
-  const maxLines = fingerprint.maxLines;
+  const englishSize = statSync(englishPath).size;
+  const started = performance.now();
+
+  console.log(
+    `Building line offset index (one pass, ${(englishSize / (1024 * 1024 * 1024)).toFixed(2)} GB EN file)…`,
+  );
+
+  const englishReader = scanLineStarts(englishPath);
+  const spanishReader = scanLineStarts(spanishPath);
+  const progress = createByteIndexProgressBar(englishSize);
 
   let lineCount = 0;
 
-  console.log("Building line offset index (one-time pass over the corpus)…");
-
-  let enNext = await nextLine(englishReader);
-  let esNext = await nextLine(spanishReader);
+  let enNext = nextLineStart(englishReader);
+  let esNext = nextLineStart(spanishReader);
 
   while (true) {
     while (enNext.done !== esNext.done) {
       if (enNext.done && !esNext.done) {
-        if (esNext.value.line.trim() === "") {
-          esNext = await nextLine(spanishReader);
+        if (esNext.value.blank) {
+          esNext = nextLineStart(spanishReader);
           continue;
         }
         throw new Error(
@@ -244,8 +291,8 @@ async function buildMosesOffsetIndex(
         );
       }
       if (!enNext.done && esNext.done) {
-        if (enNext.value.line.trim() === "") {
-          enNext = await nextLine(englishReader);
+        if (enNext.value.blank) {
+          enNext = nextLineStart(englishReader);
           continue;
         }
         throw new Error(
@@ -260,25 +307,22 @@ async function buildMosesOffsetIndex(
     }
 
     if (!enNext.done && !esNext.done) {
-      appendOffset(enOffsetFd, enNext.value.start);
-      appendOffset(esOffsetFd, esNext.value.start);
+      enOffsets.write(enNext.value.start);
+      esOffsets.write(esNext.value.start);
       lineCount += 1;
-
-      if (lineCount % progressInterval === 0) {
-        console.log(`  …${lineCount.toLocaleString()} lines indexed`);
-      }
-
-      if (maxLines !== undefined && lineCount >= maxLines) {
-        break;
-      }
+      progress.tick(Number(enNext.value.nextStart));
     }
 
-    enNext = await nextLine(englishReader);
-    esNext = await nextLine(spanishReader);
+    enNext = nextLineStart(englishReader);
+    esNext = nextLineStart(spanishReader);
   }
 
-  closeSync(enOffsetFd);
-  closeSync(esOffsetFd);
+  enOffsets.close();
+  esOffsets.close();
+  progress.stop(englishSize);
+
+  replaceIndexedFile(englishOffsetsTmp, englishOffsetsPath);
+  replaceIndexedFile(spanishOffsetsTmp, spanishOffsetsPath);
 
   if (lineCount === 0) {
     throw new Error("Corpus indexing produced zero sentence pairs");
@@ -299,7 +343,12 @@ async function buildMosesOffsetIndex(
     "utf8",
   );
 
-  console.log(`Index ready: ${lineCount.toLocaleString()} aligned lines.`);
+  const elapsedSec = (performance.now() - started) / 1000;
+  const linesPerSec =
+    elapsedSec > 0 ? Math.round(lineCount / elapsedSec) : lineCount;
+  console.log(
+    `Index ready: ${lineCount.toLocaleString()} aligned lines in ${elapsedSec.toFixed(1)}s (${linesPerSec.toLocaleString()} lines/s).`,
+  );
 }
 
 function readLineAt(
