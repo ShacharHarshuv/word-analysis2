@@ -1,6 +1,6 @@
 import { getDictionaryDefinitions } from "./dictionaryDefinitions.js";
 
-const definitions = await getDictionaryDefinitions("de verdad");
+const definitions = await getDictionaryDefinitions("de");
 
 console.log(`Definitions: ${definitions.length}\n`);
 

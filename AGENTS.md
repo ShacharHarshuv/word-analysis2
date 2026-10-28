@@ -23,7 +23,10 @@ Keep helpers **in the same file as the tool** when small, or in the same `src/to
 
 - ESM (`"type": "module"`), `NodeNext` resolution.
 - Import tool modules with `.js` extensions in TypeScript source paths.
-- Prefer inferred types; strict mode on.
+- Strict mode on.
+- **File layout:** exported entry / main function at the top; helpers and utilities at the bottom. Order functions by **call order** (how the entry runs), not by dependency graph.
+- **Types:** prefer inference. Omit annotations when TypeScript can infer them — especially **return types**. Add a type only when it must be written (e.g. a value whose inferred type is wrong or too wide).
+- **Type aliases:** skip them when they don’t earn their keep — used once, or only wrapping a short inline shape. Introduce a `type` / `interface` when reuse is real (multiple call sites, exported public API, or a name that clarifies non-obvious structure).
 
 ## When adding something new
 
