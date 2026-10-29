@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const schemaVersion = 3;
+export const schemaVersion = 4;
 
 const defaultDbPath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -68,6 +68,20 @@ function applySchema(db: Database.Database) {
 
     CREATE INDEX IF NOT EXISTS dictionary_definitions_headword_idx
       ON dictionary_definitions (headword);
+
+    CREATE TABLE IF NOT EXISTS corpus_sense_picks (
+      id INTEGER PRIMARY KEY,
+      headword TEXT NOT NULL,
+      spanish_marked TEXT NOT NULL,
+      english TEXT NOT NULL,
+      dictionary_definition_id INTEGER REFERENCES dictionary_definitions (id),
+      corpus_line_index INTEGER NOT NULL,
+      corpus_fingerprint_json TEXT NOT NULL,
+      picked_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS corpus_sense_picks_dedup_idx
+      ON corpus_sense_picks (headword, spanish_marked, english);
   `);
 
   db.prepare(

@@ -1,8 +1,6 @@
 import type Database from "better-sqlite3";
 import { SingleBar } from "cli-progress";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-
 import { openAnalysisDb, resolveAnalysisDbPath } from "../db/sqlite.js";
 import {
   beginWordCountBuild,
@@ -20,15 +18,9 @@ import { segmentWords } from "./segmentWords.js";
 
 export type { CorpusWordCountSide };
 
-const defaultCorpusDir = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../corpus",
-);
-
 const progressUpdateInterval = 50_000;
 
 export type BuildCorpusWordCountsOptions = {
-  corpusDir?: string;
   dbPath?: string;
   db?: Database.Database;
   side?: CorpusWordCountSide;
@@ -124,8 +116,7 @@ async function scanFileForWords(
 export async function buildCorpusWordCounts(
   options: BuildCorpusWordCountsOptions = {},
 ): Promise<BuildCorpusWordCountsResult> {
-  const corpusDir = options.corpusDir ?? defaultCorpusDir;
-  const paths = await getCorpusTextPaths(corpusDir);
+  const paths = await getCorpusTextPaths();
   const lineLimit = options.maxLines;
   const side = options.side ?? "spanish";
 

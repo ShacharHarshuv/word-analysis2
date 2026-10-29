@@ -1,4 +1,4 @@
-import { getRandomSentencePair } from "../tools/corpus/randomSentencePair.js";
+import { getIndexedRandomPair } from "../tools/corpus/index.js";
 
-const pair = await getRandomSentencePair();
+const pair = await getIndexedRandomPair();
 console.log(pair);

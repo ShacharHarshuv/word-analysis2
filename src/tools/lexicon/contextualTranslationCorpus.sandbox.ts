@@ -1,4 +1,4 @@
-import { getRandomSentencePair } from "../corpus/randomSentencePair.js";
+import { getIndexedRandomPair } from "../corpus/index.js";
 import {
   getContextualLexicon,
   logContextualLexiconAnswers,
@@ -17,7 +17,7 @@ console.log(
 
 let pairs = 0;
 while (pairs < targetPairs) {
-  const pair = await getRandomSentencePair();
+  const pair = await getIndexedRandomPair();
   const markedSentences = markWordOccurrences(pair.spanish, targetWord);
   if (markedSentences.length === 0) continue;
 

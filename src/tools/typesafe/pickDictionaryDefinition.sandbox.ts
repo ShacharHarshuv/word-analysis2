@@ -1,4 +1,4 @@
-import { getRandomSentencePair } from "../corpus/randomSentencePair.js";
+import { getIndexedRandomPair } from "../corpus/index.js";
 import {
   getDictionaryDefinitions,
   type DictionaryDefinition,
@@ -35,7 +35,7 @@ for (const { spanishMarked, english } of fixedCases) {
 
 let pairs = 0;
 while (pairs < randomPairCount) {
-  const pair = await getRandomSentencePair();
+  const pair = await getIndexedRandomPair();
   const markedSentences = markWordOccurrences(pair.spanish, headword);
   if (markedSentences.length === 0) continue;
 

@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { createInterface } from "node:readline";
 import { createGunzip } from "node:zlib";
@@ -28,17 +29,24 @@ import {
 
 const execFileAsync = promisify(execFile);
 
+const corpusDir = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../../corpus",
+);
+
 const indexDirName = ".index";
 const mosesZipName = "en-es.txt.zip";
 type CorpusSources =
   | { kind: "tab"; filePath: string }
   | { kind: "moses"; englishPath: string; spanishPath: string };
 
-type SourceFingerprint = {
+export type CorpusSourceFingerprint = {
   kind: CorpusSources["kind"];
   paths: string[];
   mtimesMs: number[];
 };
+
+type SourceFingerprint = CorpusSourceFingerprint;
 
 type IndexMeta = {
   lineCount: number;
@@ -509,9 +517,7 @@ export type CorpusTextPaths = {
 };
 
 /** Moses paths from the corpus dir, or tab-extracted line files from an existing index. Never builds an index. */
-export async function getCorpusTextPaths(
-  corpusDir: string,
-): Promise<CorpusTextPaths> {
+export async function getCorpusTextPaths(): Promise<CorpusTextPaths> {
   const sources = await resolveCorpusSources(corpusDir);
   if (sources.kind === "moses") {
     return {
@@ -532,7 +538,7 @@ export async function getCorpusTextPaths(
   };
 }
 
-export async function getCorpusIndex(corpusDir: string) {
+export async function getCorpusIndex() {
   return ensureIndex(corpusDir);
 }
 
@@ -548,7 +554,16 @@ export function readCorpusLineAt(
   return readLineAt(textPath, offsetsPath, lineIndex).trim();
 }
 
-export async function getIndexedRandomPair(corpusDir: string) {
+export type IndexedSentencePair = {
+  english: string;
+  spanish: string;
+  corpus: {
+    lineIndex: number;
+    fingerprint: CorpusSourceFingerprint;
+  };
+};
+
+export async function getIndexedRandomPairWithRef(): Promise<IndexedSentencePair> {
   const meta = await ensureIndex(corpusDir);
   const lineIndex = randomInt(meta.lineCount);
 
@@ -567,5 +582,14 @@ export async function getIndexedRandomPair(corpusDir: string) {
     throw new Error(`Empty sentence at line index ${lineIndex}`);
   }
 
+  return {
+    english,
+    spanish,
+    corpus: { lineIndex, fingerprint: meta.fingerprint },
+  };
+}
+
+export async function getIndexedRandomPair() {
+  const { english, spanish } = await getIndexedRandomPairWithRef();
   return { english, spanish };
 }

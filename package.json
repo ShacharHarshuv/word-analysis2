@@ -18,7 +18,8 @@
     "sandbox:storedDictionaryDefinitions": "tsx src/tools/lexicon/storedDictionaryDefinitions.sandbox.ts",
     "sandbox:jev": "tsx src/tools/typesafe/jev.sandbox.ts",
     "sandbox:typesafeSmoke": "tsx src/tools/typesafe/typesafeSmoke.sandbox.ts",
-    "sandbox:pickDictionaryDefinition": "tsx src/tools/typesafe/pickDictionaryDefinition.sandbox.ts"
+    "sandbox:pickDictionaryDefinition": "tsx src/tools/typesafe/pickDictionaryDefinition.sandbox.ts",
+    "sandbox:processCorpusSensePicks": "tsx src/tools/lexicon/processCorpusSensePicks.sandbox.ts"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
