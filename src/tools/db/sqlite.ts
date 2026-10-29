@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const schemaVersion = 2;
+export const schemaVersion = 3;
 
 const defaultDbPath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -50,6 +50,24 @@ function applySchema(db: Database.Database) {
       total_tokens INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL DEFAULT ''
     );
+
+    CREATE TABLE IF NOT EXISTS dictionary_headword_lookup (
+      headword TEXT PRIMARY KEY NOT NULL,
+      definition_count INTEGER NOT NULL,
+      fetched_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS dictionary_definitions (
+      id INTEGER PRIMARY KEY,
+      headword TEXT NOT NULL,
+      part_of_speech TEXT NOT NULL,
+      meaning TEXT NOT NULL,
+      synonyms_json TEXT NOT NULL,
+      examples_json TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS dictionary_definitions_headword_idx
+      ON dictionary_definitions (headword);
   `);
 
   db.prepare(
