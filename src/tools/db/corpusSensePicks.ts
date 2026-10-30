@@ -60,6 +60,15 @@ const readByKeyStmt = `
   WHERE headword = ? AND spanish_marked = ? AND english = ?
 `;
 
+/** One row per marked token occurrence in context (see corpus_sense_picks dedup key). */
+export function countCorpusSensePicks(db: Database.Database, headword: string) {
+  const normalized = normalizeHeadword(headword);
+  const row = db
+    .prepare("SELECT COUNT(*) AS n FROM corpus_sense_picks WHERE headword = ?")
+    .get(normalized) as { n: number };
+  return row.n;
+}
+
 export function readCorpusSensePick(
   db: Database.Database,
   key: CorpusSensePickKey,

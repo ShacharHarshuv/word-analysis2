@@ -30,11 +30,11 @@ describe("corpus occurrence index", () => {
       await buildCorpusOccurrenceIndex({
         dbPath,
         minCount: 0,
+        topWords: 3,
         maxSample: 50_000,
         maxLines: 5_000,
         progressBar: false,
-        fromScratch: true,
-        vacuum: false,
+        forceRestart: true,
       });
 
       const db = openAnalysisDb(dbPath);

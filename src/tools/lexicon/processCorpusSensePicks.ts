@@ -8,7 +8,7 @@ import {
 } from "../db/corpusSensePicks.js";
 import { openAnalysisDb } from "../db/sqlite.js";
 import { pickDictionaryDefinition } from "../typesafe/pickDictionaryDefinition.js";
-import { markWordOccurrences } from "./markWordOccurrences.js";
+import { markWordOccurrenceAt, markWordOccurrences } from "./markWordOccurrences.js";
 import { getStoredDictionaryDefinitions } from "./storedDictionaryDefinitions.js";
 
 export type CorpusSentenceRef = {
@@ -21,6 +21,8 @@ export type ProcessCorpusSensePicksInput = {
   english: string;
   spanish: string;
   corpus: CorpusSentenceRef;
+  /** When set, pick only this token occurrence on the line (matches occurrence index `occ_in_line`). */
+  occInLine?: number;
 };
 
 export type CorpusSensePickOccurrence = {
@@ -47,7 +49,13 @@ export async function processCorpusSensePicks(
   const { english, spanish, corpus } = input;
   const db = analysisDb();
 
-  const spanishMarkedList = markWordOccurrences(spanish, headword);
+  const spanishMarkedList =
+    input.occInLine === undefined
+      ? markWordOccurrences(spanish, headword)
+      : (() => {
+          const marked = markWordOccurrenceAt(spanish, headword, input.occInLine);
+          return marked === undefined ? [] : [marked];
+        })();
   const results: CorpusSensePickOccurrence[] = [];
 
   for (const spanishMarked of spanishMarkedList) {

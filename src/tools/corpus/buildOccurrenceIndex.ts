@@ -28,8 +28,7 @@ export type BuildCorpusOccurrenceIndexOptions = {
   db?: Database.Database;
   minCount?: number;
   maxSample?: number;
-  fromScratch?: boolean;
-  vacuum?: boolean;
+  topWords?: number;
   maxLines?: number;
   forceRestart?: boolean;
   progressBar?: boolean;
@@ -56,12 +55,20 @@ function buildAllowlist(
   db: Database.Database,
   minCount: number,
   maxSample: number,
+  topWords: number,
 ) {
-  const rows = db
-    .prepare(
-      "SELECT word_id, word, count FROM word_counts WHERE count > ? ORDER BY word_id",
-    )
-    .all(minCount) as { word_id: number; word: string; count: number }[];
+  const rows =
+    topWords > 0
+      ? (db
+          .prepare(
+            "SELECT word_id, word, count FROM word_counts ORDER BY count DESC LIMIT ?",
+          )
+          .all(topWords) as { word_id: number; word: string; count: number }[])
+      : (db
+          .prepare(
+            "SELECT word_id, word, count FROM word_counts WHERE count > ? ORDER BY word_id",
+          )
+          .all(minCount) as { word_id: number; word: string; count: number }[]);
 
   const allowlist: Allowlist = new Map();
   const wordIds: number[] = [];
@@ -94,7 +101,8 @@ function jobMatches(
   return (
     row.spanishPath === spanishPath &&
     row.job.minCount === job.minCount &&
-    row.job.maxSample === job.maxSample
+    row.job.maxSample === job.maxSample &&
+    row.job.topWords === job.topWords
   );
 }
 
@@ -153,10 +161,11 @@ export async function buildCorpusOccurrenceIndex(
 ): Promise<BuildCorpusOccurrenceIndexResult> {
   const minCount = options.minCount ?? defaultOccurrenceMinCount;
   const maxSample = options.maxSample ?? defaultOccurrenceMaxSample;
-  const job: OccurrenceIndexJobSpec = { minCount, maxSample };
+  const topWords = options.topWords ?? 0;
+  const job: OccurrenceIndexJobSpec = { minCount, maxSample, topWords };
 
-  if (minCount < 0 || maxSample <= 0) {
-    throw new Error("minCount must be >= 0 and maxSample must be positive");
+  if (minCount < 0 || maxSample <= 0 || topWords < 0) {
+    throw new Error("Invalid occurrence index parameters");
   }
 
   await getCorpusIndex();
@@ -167,11 +176,12 @@ export async function buildCorpusOccurrenceIndex(
   const db = options.db ?? openAnalysisDb(options.dbPath);
   const dbPath = resolveAnalysisDbPath(options.dbPath);
 
-  if (options.fromScratch ?? true) {
-    clearCorpusOccurrenceIndex(db);
-  }
-
-  const { allowlist, wordIds } = buildAllowlist(db, minCount, maxSample);
+  const { allowlist, wordIds } = buildAllowlist(
+    db,
+    minCount,
+    maxSample,
+    topWords,
+  );
   if (wordIds.length === 0) {
     const indexedWordIds = listIndexedOccurrenceWordIds(db);
     if (ownsDb) {
@@ -180,7 +190,7 @@ export async function buildCorpusOccurrenceIndex(
     return {
       dbPath,
       indexedWordIds,
-      occurrenceRows: 0,
+      occurrenceRows: totalOccurrenceRows(db),
       resumed: false,
     };
   }
@@ -191,19 +201,23 @@ export async function buildCorpusOccurrenceIndex(
   let resumed = false;
 
   const existing = readOccurrenceIndexBuild(db);
-  if (
+  const canResume =
     !options.forceRestart &&
-    !(options.fromScratch ?? true) &&
-    existing &&
+    existing !== undefined &&
     existing.status === "running" &&
-    jobMatches(existing, spanishPath, job)
-  ) {
+    jobMatches(existing, spanishPath, job);
+
+  if (canResume) {
     resumed = true;
     resumeByte = existing.resumeByte;
     nextLineIndex = existing.nextLineIndex;
-    serials = { ...existing.nextSerials };
+    serials = initialSerials(wordIds);
+    for (const wordId of wordIds) {
+      serials[wordId] = existing.nextSerials[wordId] ?? 0;
+    }
     rollbackPartialLines(db, nextLineIndex);
   } else {
+    clearCorpusOccurrenceIndex(db);
     beginOccurrenceIndexBuild(db, {
       spanishPath,
       spec: job,
@@ -294,11 +308,6 @@ export async function buildCorpusOccurrenceIndex(
   markWordsOccurrenceIndexed(db, samples);
 
   verifySampleCounts(db, samples);
-
-  if (options.vacuum) {
-    console.log("Vacuuming database to reclaim space (may take a while)…");
-    db.exec("VACUUM");
-  }
 
   const occurrenceRows = totalOccurrenceRows(db);
   const indexedWordIds = listIndexedOccurrenceWordIds(db);

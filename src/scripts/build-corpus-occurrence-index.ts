@@ -1,66 +1,37 @@
 import "../loadEnv.js";
 
 import { buildCorpusOccurrenceIndex } from "../tools/corpus/buildOccurrenceIndex.js";
-import {
-  defaultOccurrenceMaxSample,
-  defaultOccurrenceMinCount,
-} from "../tools/db/corpusOccurrenceIndex.js";
 
-function readIntFlag(name: string, fallback: number) {
-  const raw = process.env[name];
-  if (raw === undefined || raw === "") {
-    return fallback;
-  }
-  const value = Number.parseInt(raw, 10);
-  if (!Number.isFinite(value) || value < 0) {
-    throw new Error(`${name} must be a non-negative integer when set`);
-  }
-  return value;
-}
+/** Include words with corpus count greater than this (when TOP_WORDS is 0). */
+const COUNT_THRESHOLD = 500;
 
-const minCount = readIntFlag(
-  "WORD_OCCURRENCE_MIN_COUNT",
-  defaultOccurrenceMinCount,
-);
-const maxSample = readIntFlag(
-  "WORD_OCCURRENCE_MAX_SAMPLE",
-  defaultOccurrenceMaxSample,
-);
+/** When > 0, index only the N most frequent words and ignore COUNT_THRESHOLD. */
+const TOP_WORDS = 0;
 
-const maxLinesRaw = process.env.WORD_OCCURRENCE_MAX_LINES;
-const maxLines =
-  maxLinesRaw !== undefined && maxLinesRaw !== ""
-    ? Number.parseInt(maxLinesRaw, 10)
-    : undefined;
-if (
-  maxLinesRaw !== undefined &&
-  maxLinesRaw !== "" &&
-  (!maxLines || maxLines <= 0)
-) {
-  throw new Error("WORD_OCCURRENCE_MAX_LINES must be a positive integer when set");
-}
+/** Bernoulli cap: store at most ~this many random occurrences per word. */
+const MAX_SAMPLES_PER_WORD = 500_000;
 
-const fromScratch = process.env.WORD_OCCURRENCE_NO_SCRATCH !== "1";
-const vacuum = process.env.WORD_OCCURRENCE_VACUUM === "1";
+/** Set true to discard a partial checkpoint and scan from line 0. */
+const RESTART_FROM_SCRATCH = false;
 
 try {
   const result = await buildCorpusOccurrenceIndex({
-    minCount,
-    maxSample,
-    maxLines,
-    fromScratch,
-    vacuum,
+    minCount: COUNT_THRESHOLD,
+    topWords: TOP_WORDS,
+    maxSample: MAX_SAMPLES_PER_WORD,
     progressBar: true,
-    forceRestart: process.env.WORD_OCCURRENCE_FORCE_RESTART === "1",
+    forceRestart: RESTART_FROM_SCRATCH,
   });
 
   if (result.resumed) {
     console.log("Resumed interrupted occurrence index build.");
   }
+  const scope =
+    TOP_WORDS > 0 ? `top ${TOP_WORDS} words` : `count > ${COUNT_THRESHOLD}`;
   console.log(
-    `Done: ${result.indexedWordIds.length.toLocaleString()} words (count > ${minCount}), ` +
-      `Bernoulli cap ~${maxSample.toLocaleString()}/word, ` +
-      `${result.occurrenceRows.toLocaleString()} stored rows → ${result.dbPath}`,
+    `Done: ${scope}, ~${MAX_SAMPLES_PER_WORD.toLocaleString()} samples/word (Bernoulli), ` +
+      `${result.indexedWordIds.length.toLocaleString()} words, ` +
+      `${result.occurrenceRows.toLocaleString()} stored rows → ${result.dbPath}`
   );
 } catch (error) {
   console.error(error);

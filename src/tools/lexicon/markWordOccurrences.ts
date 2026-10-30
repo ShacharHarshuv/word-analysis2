@@ -8,17 +8,23 @@ function isWholeWordAt(sentence: string, start: number, end: number): boolean {
   return !isWordChar(before) && !isWordChar(after);
 }
 
+function normalizeForWordSearch(text: string) {
+  return text.normalize("NFC").toLowerCase();
+}
+
 function findWholeWordRanges(sentence: string, targetWord: string) {
   if (targetWord === "") return [];
 
+  const target = normalizeForWordSearch(targetWord);
+  const lower = normalizeForWordSearch(sentence);
   const ranges: { start: number; end: number }[] = [];
   let searchFrom = 0;
 
-  while (searchFrom <= sentence.length - targetWord.length) {
-    const start = sentence.indexOf(targetWord, searchFrom);
+  while (searchFrom <= lower.length - target.length) {
+    const start = lower.indexOf(target, searchFrom);
     if (start === -1) break;
 
-    const end = start + targetWord.length;
+    const end = start + target.length;
     if (isWholeWordAt(sentence, start, end)) {
       ranges.push({ start, end });
       searchFrom = end;
@@ -48,4 +54,17 @@ export function markWordOccurrences(
   return findWholeWordRanges(sentence, targetWord).map(({ start, end }) =>
     markRange(sentence, start, end),
   );
+}
+
+/** Marks the `occInLine`-th occurrence (0-based), same order as corpus `segmentWords` indexing. */
+export function markWordOccurrenceAt(
+  sentence: string,
+  targetWord: string,
+  occInLine: number,
+) {
+  const range = findWholeWordRanges(sentence, targetWord)[occInLine];
+  if (range === undefined) {
+    return undefined;
+  }
+  return markRange(sentence, range.start, range.end);
 }

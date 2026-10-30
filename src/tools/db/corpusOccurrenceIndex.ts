@@ -9,6 +9,8 @@ export const defaultOccurrenceMaxSample = 50_000;
 export type OccurrenceIndexJobSpec = {
   minCount: number;
   maxSample: number;
+  /** When > 0, only the N most frequent words; otherwise `count > minCount`. */
+  topWords: number;
 };
 
 export type OccurrenceIndexBuildRow = {
@@ -35,16 +37,20 @@ export function encodeOccurrenceJobSpec(job: OccurrenceIndexJobSpec) {
 }
 
 export function decodeOccurrenceJobSpec(raw: string): OccurrenceIndexJobSpec {
-  const parsed = JSON.parse(raw) as OccurrenceIndexJobSpec;
+  const parsed = JSON.parse(raw) as Partial<OccurrenceIndexJobSpec>;
   if (
     typeof parsed.minCount !== "number" ||
     typeof parsed.maxSample !== "number"
   ) {
     throw new Error(
-      "Outdated occurrence index job metadata; rebuild with fromScratch",
+      "Outdated occurrence index job metadata; change settings or set RESTART_FROM_SCRATCH",
     );
   }
-  return parsed;
+  return {
+    minCount: parsed.minCount,
+    maxSample: parsed.maxSample,
+    topWords: typeof parsed.topWords === "number" ? parsed.topWords : 0,
+  };
 }
 
 export function keepProbability(corpusCount: number, maxSample: number) {
