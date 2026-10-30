@@ -1,5 +1,8 @@
 import type { CorpusSenseEstimatedCountRow } from "../../api/types.js";
-import { SenseEstimatedCountRow } from "./SenseEstimatedCountRow.js";
+import {
+  senseEstimatedCountRowGridClass,
+  SenseEstimatedCountRow,
+} from "./SenseEstimatedCountRow.js";
 
 type Props = {
   rows: CorpusSenseEstimatedCountRow[];
@@ -7,12 +10,24 @@ type Props = {
 
 export function SenseEstimatedCountsList({ rows }: Props) {
   return (
-    <ul className="space-y-4">
-      {rows.map((row) => (
-        <li key={`${row.rank}-${row.headword}-${row.dictionaryDefinitionId}`}>
-          <SenseEstimatedCountRow row={row} />
-        </li>
-      ))}
-    </ul>
+    <div className="rounded border border-stone-200 bg-white text-xs">
+      <div
+        className={`${senseEstimatedCountRowGridClass} border-b border-stone-200 bg-stone-50 px-2 py-1 font-medium uppercase tracking-wide text-stone-500`}
+      >
+        <span>#</span>
+        <span>Word</span>
+        <span className="text-right">Est.</span>
+        <span className="text-right">Id</span>
+        <span>Sense</span>
+        <span className="border-l border-stone-200 pl-2">Dictionary examples</span>
+      </div>
+      <ul className="divide-y divide-stone-100 px-2">
+        {rows.map((row) => (
+          <li key={`${row.rank}-${row.headword}-${row.dictionaryDefinitionId}`}>
+            <SenseEstimatedCountRow row={row} />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

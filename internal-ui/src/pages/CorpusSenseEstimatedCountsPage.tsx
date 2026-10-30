@@ -27,12 +27,12 @@ export function CorpusSenseEstimatedCountsPage() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <header className="mb-8">
-        <h1 className="text-2xl font-semibold tracking-tight">
+    <div className="mx-auto max-w-6xl">
+      <header className="mb-3">
+        <h1 className="text-lg font-semibold tracking-tight">
           Corpus sense estimated counts
         </h1>
-        <p className="mt-1 text-sm text-stone-600">
+        <p className="mt-0.5 text-xs text-stone-600">
           Rows from{" "}
           <code className="rounded bg-stone-200 px-1 py-0.5 text-xs">
             corpus_sense_estimated_counts
@@ -49,7 +49,7 @@ export function CorpusSenseEstimatedCountsPage() {
         <p className="text-sm text-stone-500">Loading…</p>
       ) : (
         <>
-          <p className="mb-4 text-sm text-stone-600">{rows.length} rows</p>
+          <p className="mb-2 text-xs text-stone-500">{rows.length} rows</p>
           <SenseEstimatedCountsList rows={rows} />
         </>
       )}
