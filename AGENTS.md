@@ -10,6 +10,8 @@ Local TypeScript scripts for analysis tools (no server). Run via `npm run <scrip
 | `src/tools/` | **Libraries** — functions other code imports. Group by domain (`corpus/`, …). |
 | `src/tools/<domain>/*.sandbox.ts` | **Manual smoke checks** — not automated tests. Log output for human review. Name mirrors the tool (e.g. `randomSentencePair.sandbox.ts`). Add each to `package.json` with a `sandbox:` prefix. |
 | `corpus/` | Data only (Moses `.en` / `.es`, zip, generated `.index/`). Do not commit large files or `corpus/.index/`. |
+| `internal-ui/` | Local React + Tailwind internal viewer (Vite). Run `npm run dev:internal-ui`. |
+| `src/tools/internal-ui/` | Express API routes backing the internal UI. |
 
 Keep helpers **in the same file as the tool** when small, or in the same `src/tools/<domain>/` folder (e.g. `byteLines.ts` for corpus indexing).
 

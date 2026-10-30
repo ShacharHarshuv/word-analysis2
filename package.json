@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p internal-ui/tsconfig.json",
     "test": "node --import ./src/loadEnv.ts --import tsx --test src/**/*.test.ts",
     "build": "tsc",
     "start": "tsx",
@@ -13,6 +13,8 @@
     "clean-corpus-occurrence-index": "tsx src/scripts/clean-corpus-occurrence-index.ts",
     "analyze-random-occurrences": "tsx src/scripts/analyze-random-occurrences.ts",
     "build-sense-estimated-counts": "tsx src/scripts/build-sense-estimated-counts.ts",
+    "dev:internal-ui": "tsx src/scripts/internal-ui-dev.ts",
+    "typecheck:internal-ui": "tsc -p internal-ui/tsconfig.json",
     "sandbox:randomWordOccurrence": "tsx src/tools/corpus/randomWordOccurrence.sandbox.ts",
     "sandbox:randomSentencePair": "tsx src/tools/corpus/randomSentencePair.sandbox.ts",
     "sandbox:wordFrequency": "tsx src/tools/corpus/wordFrequency.sandbox.ts",
@@ -27,11 +29,18 @@
     "sandbox:processCorpusSensePicks": "tsx src/tools/lexicon/processCorpusSensePicks.sandbox.ts"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.1.8",
+    "@types/express": "^5.0.2",
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.5",
+    "@vitejs/plugin-react": "^4.5.2",
     "@types/better-sqlite3": "^9.6.0",
     "@types/cli-progress": "^3.11.6",
     "@types/node": "^22.15.29",
+    "tailwindcss": "^4.1.8",
     "tsx": "^4.19.4",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.88",
@@ -41,6 +50,10 @@
     "better-sqlite3": "^13.0.3",
     "cli-progress": "^3.12.0",
     "dotenv": "^18.0.9",
+    "express": "^5.1.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.6.2",
     "zod": "^4.6.7"
   },
   "allowScripts": {

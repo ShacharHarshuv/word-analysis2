@@ -1,0 +1,70 @@
+import type Database from "better-sqlite3";
+
+import type { DictionaryExample } from "../lexicon/dictionaryDefinitions.js";
+
+export type CorpusSenseEstimatedCountRow = {
+  rank: number;
+  headword: string;
+  dictionaryDefinitionId: number | null;
+  estimatedCount: number;
+  definition: {
+    partOfSpeech: string;
+    meaning: string;
+    synonyms: string[];
+    examples: DictionaryExample[];
+  } | null;
+};
+
+type QueryRow = {
+  headword: string;
+  dictionary_definition_id: number | null;
+  estimated_count: number;
+  part_of_speech: string | null;
+  meaning: string | null;
+  synonyms_json: string | null;
+  examples_json: string | null;
+};
+
+const listSql = `
+  SELECT
+    c.headword,
+    c.dictionary_definition_id,
+    c.estimated_count,
+    d.part_of_speech,
+    d.meaning,
+    d.synonyms_json,
+    d.examples_json
+  FROM corpus_sense_estimated_counts c
+  LEFT JOIN dictionary_definitions d ON d.id = c.dictionary_definition_id
+  ORDER BY
+    c.estimated_count DESC,
+    c.headword ASC,
+    c.dictionary_definition_id ASC
+`;
+
+function rowToDefinition(row: QueryRow) {
+  if (row.dictionary_definition_id == null || row.part_of_speech == null) {
+    return null;
+  }
+  return {
+    partOfSpeech: row.part_of_speech,
+    meaning: row.meaning ?? "",
+    synonyms: row.synonyms_json
+      ? (JSON.parse(row.synonyms_json) as string[])
+      : [],
+    examples: row.examples_json
+      ? (JSON.parse(row.examples_json) as DictionaryExample[])
+      : [],
+  };
+}
+
+export function listCorpusSenseEstimatedCounts(db: Database.Database) {
+  const rows = db.prepare(listSql).all() as QueryRow[];
+  return rows.map((row, index) => ({
+    rank: index + 1,
+    headword: row.headword,
+    dictionaryDefinitionId: row.dictionary_definition_id,
+    estimatedCount: row.estimated_count,
+    definition: rowToDefinition(row),
+  })) satisfies CorpusSenseEstimatedCountRow[];
+}

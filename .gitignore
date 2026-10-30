@@ -1,5 +1,6 @@
 node_modules/
 dist/
+internal-ui/dist/
 data/
 corpus/.index/
 dictionary/.index/
