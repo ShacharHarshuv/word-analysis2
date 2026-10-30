@@ -161,6 +161,15 @@ function applySchema(db: Database.Database) {
 
     CREATE UNIQUE INDEX IF NOT EXISTS corpus_sense_picks_dedup_idx
       ON corpus_sense_picks (headword, spanish_marked, english);
+
+    CREATE TABLE IF NOT EXISTS corpus_sense_estimated_counts (
+      headword TEXT NOT NULL,
+      dictionary_definition_id INTEGER REFERENCES dictionary_definitions (id),
+      estimated_count INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS corpus_sense_estimated_counts_headword_idx
+      ON corpus_sense_estimated_counts (headword);
   `);
 
   migrateToV5(db);
