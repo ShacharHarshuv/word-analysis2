@@ -1,6 +1,7 @@
 import express from "express";
 import type { Express } from "express";
 
+import { getCorpusSenseEstimatedCountDetail } from "../db/getCorpusSenseEstimatedCountDetail.js";
 import { listCorpusSenseEstimatedCounts } from "../db/listCorpusSenseEstimatedCounts.js";
 import { openAnalysisDb } from "../db/sqlite.js";
 
@@ -15,6 +16,37 @@ export function createInternalUiApp() {
   app.get("/api/corpus-sense-estimated-counts", (_req, res) => {
     res.json({ rows: listCorpusSenseEstimatedCounts(db) });
   });
+
+  app.get(
+    "/api/corpus-sense-estimated-counts/:headword/:senseId",
+    (req, res) => {
+      const headword = req.params.headword;
+      const senseIdParam = req.params.senseId;
+      const dictionaryDefinitionId =
+        senseIdParam === "null"
+          ? null
+          : Number.isInteger(Number(senseIdParam))
+            ? Number(senseIdParam)
+            : undefined;
+
+      if (dictionaryDefinitionId === undefined) {
+        res.status(400).json({ error: "Invalid sense id" });
+        return;
+      }
+
+      const detail = getCorpusSenseEstimatedCountDetail(
+        db,
+        headword,
+        dictionaryDefinitionId,
+      );
+      if (!detail) {
+        res.status(404).json({ error: "Not found" });
+        return;
+      }
+
+      res.json(detail);
+    },
+  );
 
   return app;
 }

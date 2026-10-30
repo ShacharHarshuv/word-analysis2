@@ -1,4 +1,7 @@
+import { Link } from "react-router-dom";
+
 import type { CorpusSenseEstimatedCountRow } from "../../api/types.js";
+import { corpusSenseEstimatedCountDetailPath } from "../../lib/senseRoute.js";
 import { DefinitionExamplesColumn } from "./DefinitionExamplesColumn.js";
 import { DictionaryDefinitionBlock } from "./DictionaryDefinitionBlock.js";
 
@@ -13,7 +16,10 @@ export const senseEstimatedCountRowGridClass = rowGridClass;
 
 export function SenseEstimatedCountRow({ row }: Props) {
   return (
-    <div className={rowGridClass}>
+    <Link
+      to={corpusSenseEstimatedCountDetailPath(row.headword, row.dictionaryDefinitionId)}
+      className={`${rowGridClass} block text-inherit no-underline transition-colors hover:bg-stone-50`}
+    >
       <span className="tabular-nums font-mono text-stone-400">{row.rank}</span>
       <span className="truncate font-medium text-stone-900">{row.headword}</span>
       <span className="text-right tabular-nums font-mono text-stone-800">
@@ -30,7 +36,7 @@ export function SenseEstimatedCountRow({ row }: Props) {
         {row.definition ? (
           <DictionaryDefinitionBlock definition={row.definition} />
         ) : (
-          <span className="italic text-stone-400">No definition</span>
+          <span className="italic text-stone-400">No sense detected</span>
         )}
       </span>
       <span className="min-w-0 border-l border-stone-100 pl-2">
@@ -40,6 +46,6 @@ export function SenseEstimatedCountRow({ row }: Props) {
           <span className="text-stone-300">—</span>
         )}
       </span>
-    </div>
+    </Link>
   );
 }

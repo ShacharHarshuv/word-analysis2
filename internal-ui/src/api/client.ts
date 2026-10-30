@@ -1,4 +1,7 @@
-import type { CorpusSenseEstimatedCountsResponse } from "./types.js";
+import type {
+  CorpusSenseEstimatedCountDetail,
+  CorpusSenseEstimatedCountsResponse,
+} from "./types.js";
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(path);
@@ -11,5 +14,14 @@ async function getJson<T>(path: string): Promise<T> {
 export function fetchCorpusSenseEstimatedCounts() {
   return getJson<CorpusSenseEstimatedCountsResponse>(
     "/api/corpus-sense-estimated-counts",
+  );
+}
+
+export function fetchCorpusSenseEstimatedCountDetail(
+  headword: string,
+  senseId: string,
+) {
+  return getJson<CorpusSenseEstimatedCountDetail>(
+    `/api/corpus-sense-estimated-counts/${encodeURIComponent(headword)}/${encodeURIComponent(senseId)}`,
   );
 }

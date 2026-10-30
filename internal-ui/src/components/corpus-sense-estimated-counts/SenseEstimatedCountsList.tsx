@@ -23,7 +23,7 @@ export function SenseEstimatedCountsList({ rows }: Props) {
       </div>
       <ul className="divide-y divide-stone-100 px-2">
         {rows.map((row) => (
-          <li key={`${row.rank}-${row.headword}-${row.dictionaryDefinitionId}`}>
+          <li key={`${row.rank}-${row.headword}-${row.dictionaryDefinitionId}`} className="-mx-2 px-2">
             <SenseEstimatedCountRow row={row} />
           </li>
         ))}
