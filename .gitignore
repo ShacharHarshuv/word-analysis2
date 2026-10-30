@@ -4,8 +4,10 @@ internal-ui/dist/
 data/
 corpus/.index/
 dictionary/.index/
+corpus/en-es.txt.zip
 corpus/OpenSubtitles.en-es.en
 corpus/OpenSubtitles.en-es.es
+dictionary/kaikki.org-dictionary-Spanish.jsonl
 corpus/_preview/
 *.log
 .env
