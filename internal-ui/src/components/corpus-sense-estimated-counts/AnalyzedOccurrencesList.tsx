@@ -19,7 +19,7 @@ export function AnalyzedOccurrencesList({
     : "rounded border border-stone-200 bg-white text-xs";
 
   const headerClass = [
-    "grid grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-3 border-b border-stone-200 bg-stone-50 px-3 py-1.5 font-medium uppercase tracking-wide text-stone-500",
+    "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 border-b border-stone-200 bg-stone-50 px-3 py-1.5 font-medium uppercase tracking-wide text-stone-500",
     scrollContained ? "sticky top-0 z-10 shrink-0" : "",
   ].join(" ");
 
@@ -30,7 +30,6 @@ export function AnalyzedOccurrencesList({
   return (
     <div className={rootClass}>
       <div className={headerClass}>
-        <span>Line</span>
         <span>Spanish</span>
         <span className="border-l border-stone-200 pl-3">English</span>
       </div>
@@ -38,11 +37,8 @@ export function AnalyzedOccurrencesList({
         {occurrences.map((occurrence, index) => (
           <li
             key={`${occurrence.corpusLineIndex}-${index}`}
-            className="grid grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-3 px-3 py-2 leading-snug"
+            className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 px-3 py-2 leading-snug"
           >
-            <span className="tabular-nums font-mono text-stone-400">
-              {occurrence.corpusLineIndex.toLocaleString()}
-            </span>
             <span className="min-w-0 text-stone-800">
               <MarkedSpanishText text={occurrence.spanishMarked} />
             </span>
