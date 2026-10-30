@@ -7,6 +7,7 @@ export type CorpusSenseEstimatedCountRow = {
   headword: string;
   dictionaryDefinitionId: number | null;
   estimatedCount: number;
+  sampleCount: number;
   definition: {
     partOfSpeech: string;
     meaning: string;
@@ -19,6 +20,7 @@ type QueryRow = {
   headword: string;
   dictionary_definition_id: number | null;
   estimated_count: number;
+  sample_count: number;
   part_of_speech: string | null;
   meaning: string | null;
   synonyms_json: string | null;
@@ -30,12 +32,22 @@ const listSql = `
     c.headword,
     c.dictionary_definition_id,
     c.estimated_count,
+    COALESCE(picks.sample_count, 0) AS sample_count,
     d.part_of_speech,
     d.meaning,
     d.synonyms_json,
     d.examples_json
   FROM corpus_sense_estimated_counts c
   LEFT JOIN dictionary_definitions d ON d.id = c.dictionary_definition_id
+  LEFT JOIN (
+    SELECT
+      headword,
+      dictionary_definition_id,
+      COUNT(*) AS sample_count
+    FROM corpus_sense_picks
+    GROUP BY headword, dictionary_definition_id
+  ) picks ON picks.headword = c.headword
+    AND picks.dictionary_definition_id IS c.dictionary_definition_id
   ORDER BY
     c.estimated_count DESC,
     c.headword ASC,
@@ -65,6 +77,7 @@ export function listCorpusSenseEstimatedCounts(db: Database.Database) {
     headword: row.headword,
     dictionaryDefinitionId: row.dictionary_definition_id,
     estimatedCount: row.estimated_count,
+    sampleCount: row.sample_count,
     definition: rowToDefinition(row),
   })) satisfies CorpusSenseEstimatedCountRow[];
 }

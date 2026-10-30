@@ -8,6 +8,7 @@ export type CorpusSenseEstimatedCountRow = {
   headword: string;
   dictionaryDefinitionId: number | null;
   estimatedCount: number;
+  sampleCount: number;
   definition: {
     partOfSpeech: string;
     meaning: string;
@@ -27,10 +28,23 @@ export type CorpusSenseAnalyzedOccurrence = {
   pickedAt: string;
 };
 
+export type DictionarySenseSummary = {
+  dictionaryDefinitionId: number;
+  definition: {
+    partOfSpeech: string;
+    meaning: string;
+    synonyms: string[];
+    examples: DictionaryExample[];
+  };
+  estimatedCount: number | null;
+  sampleCount: number | null;
+};
+
 export type CorpusSenseEstimatedCountDetail = {
   headword: string;
   dictionaryDefinitionId: number | null;
   estimatedCount: number;
+  sampleCount: number;
   definition: {
     partOfSpeech: string;
     meaning: string;
@@ -38,4 +52,7 @@ export type CorpusSenseEstimatedCountDetail = {
     examples: DictionaryExample[];
   } | null;
   occurrences: CorpusSenseAnalyzedOccurrence[];
+  dictionarySenses: DictionarySenseSummary[];
+  nullSenseEstimatedCount: number | null;
+  nullSenseSampleCount: number | null;
 };

@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 
+import { readCachedDictionaryDefinitions } from "./dictionaryDefinitions.js";
 import type { DictionaryExample } from "../lexicon/dictionaryDefinitions.js";
 
 export type CorpusSenseAnalyzedOccurrence = {
@@ -9,10 +10,23 @@ export type CorpusSenseAnalyzedOccurrence = {
   pickedAt: string;
 };
 
+export type DictionarySenseSummary = {
+  dictionaryDefinitionId: number;
+  definition: {
+    partOfSpeech: string;
+    meaning: string;
+    synonyms: string[];
+    examples: DictionaryExample[];
+  };
+  estimatedCount: number | null;
+  sampleCount: number | null;
+};
+
 export type CorpusSenseEstimatedCountDetail = {
   headword: string;
   dictionaryDefinitionId: number | null;
   estimatedCount: number;
+  sampleCount: number;
   definition: {
     partOfSpeech: string;
     meaning: string;
@@ -20,6 +34,9 @@ export type CorpusSenseEstimatedCountDetail = {
     examples: DictionaryExample[];
   } | null;
   occurrences: CorpusSenseAnalyzedOccurrence[];
+  dictionarySenses: DictionarySenseSummary[];
+  nullSenseEstimatedCount: number | null;
+  nullSenseSampleCount: number | null;
 };
 
 type CountRow = {
@@ -95,6 +112,40 @@ const occurrencesByNullSenseSql = `
   ORDER BY corpus_line_index ASC, id ASC
 `;
 
+const estimatedCountsByHeadwordSql = `
+  SELECT dictionary_definition_id, estimated_count
+  FROM corpus_sense_estimated_counts
+  WHERE headword = ?
+`;
+
+const sampleCountsByHeadwordSql = `
+  SELECT dictionary_definition_id, COUNT(*) AS sample_count
+  FROM corpus_sense_picks
+  WHERE headword = ?
+  GROUP BY dictionary_definition_id
+`;
+
+type EstimatedCountRow = {
+  dictionary_definition_id: number | null;
+  estimated_count: number;
+};
+
+type SampleCountRow = {
+  dictionary_definition_id: number | null;
+  sample_count: number;
+};
+
+function countsByDefinitionId<T extends { dictionary_definition_id: number | null }, V>(
+  rows: T[],
+  value: (row: T) => V,
+) {
+  const byId = new Map<number | null, V>();
+  for (const row of rows) {
+    byId.set(row.dictionary_definition_id, value(row));
+  }
+  return byId;
+}
+
 export function getCorpusSenseEstimatedCountDetail(
   db: Database.Database,
   headword: string,
@@ -122,10 +173,40 @@ export function getCorpusSenseEstimatedCountDetail(
           .prepare(occurrencesBySenseSql)
           .all(normalized, dictionaryDefinitionId) as OccurrenceRow[]);
 
+  const estimatedCountRows = db
+    .prepare(estimatedCountsByHeadwordSql)
+    .all(normalized) as EstimatedCountRow[];
+  const estimatedByDefinitionId = countsByDefinitionId(
+    estimatedCountRows,
+    (row) => row.estimated_count,
+  );
+
+  const sampleCountRows = db
+    .prepare(sampleCountsByHeadwordSql)
+    .all(normalized) as SampleCountRow[];
+  const samplesByDefinitionId = countsByDefinitionId(
+    sampleCountRows,
+    (row) => row.sample_count,
+  );
+
+  const cachedDefinitions = readCachedDictionaryDefinitions(db, normalized) ?? [];
+  const dictionarySenses = cachedDefinitions.map((stored) => ({
+    dictionaryDefinitionId: stored.id,
+    definition: {
+      partOfSpeech: stored.partOfSpeech,
+      meaning: stored.meaning,
+      synonyms: stored.synonyms,
+      examples: stored.examples,
+    },
+    estimatedCount: estimatedByDefinitionId.get(stored.id) ?? null,
+    sampleCount: samplesByDefinitionId.get(stored.id) ?? null,
+  }));
+
   return {
     headword: normalized,
     dictionaryDefinitionId,
     estimatedCount: countRow.estimated_count,
+    sampleCount: occurrenceRows.length,
     definition: rowToDefinition(countRow, dictionaryDefinitionId),
     occurrences: occurrenceRows.map((row) => ({
       spanishMarked: row.spanish_marked,
@@ -133,5 +214,8 @@ export function getCorpusSenseEstimatedCountDetail(
       corpusLineIndex: row.corpus_line_index,
       pickedAt: row.picked_at,
     })),
+    dictionarySenses,
+    nullSenseEstimatedCount: estimatedByDefinitionId.get(null) ?? null,
+    nullSenseSampleCount: samplesByDefinitionId.get(null) ?? null,
   } satisfies CorpusSenseEstimatedCountDetail;
 }

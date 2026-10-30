@@ -17,6 +17,7 @@ export function SenseEstimatedCountsList({ rows }: Props) {
         <span>#</span>
         <span>Word</span>
         <span className="text-right">Est.</span>
+        <span className="text-right">Smp.</span>
         <span className="text-right">Id</span>
         <span>Sense</span>
         <span className="border-l border-stone-200 pl-2">Dictionary examples</span>

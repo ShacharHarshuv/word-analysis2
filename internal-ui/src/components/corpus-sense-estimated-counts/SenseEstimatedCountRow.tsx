@@ -10,7 +10,7 @@ type Props = {
 };
 
 const rowGridClass =
-  "grid grid-cols-[2.25rem_5rem_4.5rem_2rem_minmax(0,1fr)_minmax(0,1.15fr)] items-baseline gap-x-2 py-1 text-xs leading-snug";
+  "grid grid-cols-[2.25rem_5rem_3rem_2.75rem_2rem_minmax(0,1fr)_minmax(0,1.15fr)] items-baseline gap-x-2 py-1 text-xs leading-snug";
 
 export const senseEstimatedCountRowGridClass = rowGridClass;
 
@@ -24,6 +24,9 @@ export function SenseEstimatedCountRow({ row }: Props) {
       <span className="truncate font-medium text-stone-900">{row.headword}</span>
       <span className="text-right tabular-nums font-mono text-stone-800">
         {row.estimatedCount.toLocaleString()}
+      </span>
+      <span className="text-right tabular-nums font-mono text-stone-600">
+        {row.sampleCount.toLocaleString()}
       </span>
       <span className="text-right font-mono text-stone-400">
         {row.dictionaryDefinitionId == null ? (
