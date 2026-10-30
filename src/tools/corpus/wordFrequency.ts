@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import { SingleBar } from "cli-progress";
 import path from "node:path";
+import { getWordCount, getTopWordCountRows } from "../db/wordCounts.js";
 import { openAnalysisDb, resolveAnalysisDbPath } from "../db/sqlite.js";
 import {
   beginWordCountBuild,
@@ -299,17 +300,11 @@ export async function buildCorpusWordCounts(
   };
 }
 
-export function getWordCount(db: Database.Database, word: string) {
-  const row = db
-    .prepare("SELECT count FROM word_counts WHERE word = ?")
-    .get(word.normalize("NFC").toLowerCase()) as { count: number } | undefined;
-  return row?.count ?? 0;
-}
+export { getWordCount };
 
 export function topWordCounts(db: Database.Database, limit: number) {
-  return db
-    .prepare(
-      "SELECT word, count FROM word_counts ORDER BY count DESC LIMIT ?",
-    )
-    .all(limit) as { word: string; count: number }[];
+  return getTopWordCountRows(db, limit).map(({ word, count }) => ({
+    word,
+    count,
+  }));
 }

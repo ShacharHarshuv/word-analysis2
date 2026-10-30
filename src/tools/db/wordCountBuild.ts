@@ -1,5 +1,7 @@
 import type Database from "better-sqlite3";
 
+import { clearCorpusOccurrenceIndex } from "./corpusOccurrenceIndex.js";
+
 export type CorpusWordCountSide = "spanish" | "english" | "both";
 
 export const wordCountFlushIntervalLines = 100_000;
@@ -80,6 +82,7 @@ export function readWordCountBuild(
 
 export function resetWordCountBuild(db: Database.Database) {
   db.exec("DELETE FROM word_counts");
+  clearCorpusOccurrenceIndex(db);
   db.prepare("DELETE FROM word_count_build WHERE id = 1").run();
 }
 

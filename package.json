@@ -9,6 +9,8 @@
     "start": "tsx",
     "index-corpus": "tsx src/scripts/index-corpus.ts",
     "build-word-counts": "tsx src/scripts/build-word-counts.ts",
+    "build-corpus-occurrence-index": "tsx src/scripts/build-corpus-occurrence-index.ts",
+    "sandbox:randomWordOccurrence": "tsx src/tools/corpus/randomWordOccurrence.sandbox.ts",
     "sandbox:randomSentencePair": "tsx src/tools/corpus/randomSentencePair.sandbox.ts",
     "sandbox:wordFrequency": "tsx src/tools/corpus/wordFrequency.sandbox.ts",
     "sandbox:contextualTranslation": "tsx src/tools/lexicon/contextualTranslation.sandbox.ts",
