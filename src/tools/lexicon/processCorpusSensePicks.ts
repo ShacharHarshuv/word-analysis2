@@ -8,8 +8,9 @@ import {
 } from "../db/corpusSensePicks.js";
 import { openAnalysisDb } from "../db/sqlite.js";
 import { pickDictionaryDefinition } from "../typesafe/pickDictionaryDefinition.js";
-import { markWordOccurrenceAt, markWordOccurrences } from "./markWordOccurrences.js";
 import { getDictionaryDefinitions } from "./dictionaryDefinitions.js";
+import { dictionaryLookupHeadwords } from "./dictionaryLookupHeadwords.js";
+import { markWordOccurrenceAt, markWordOccurrences } from "./markWordOccurrences.js";
 
 export type CorpusSentenceRef = {
   lineIndex: number;
@@ -58,7 +59,9 @@ export async function processCorpusSensePicks(
         })();
   const results: CorpusSensePickOccurrence[] = [];
 
-  for (const spanishMarked of spanishMarkedList) {
+  for (let i = 0; i < spanishMarkedList.length; i += 1) {
+    const spanishMarked = spanishMarkedList[i]!;
+    const occInLine = input.occInLine ?? i;
     const cached = readCorpusSensePick(db, {
       headword,
       spanishMarked,
@@ -73,7 +76,9 @@ export async function processCorpusSensePicks(
       continue;
     }
 
-    const definitions = await getDictionaryDefinitions(headword);
+    const definitions = await getDictionaryDefinitions(
+      dictionaryLookupHeadwords(spanish, headword, occInLine),
+    );
     const picked = await pickDictionaryDefinition({
       headword,
       spanishMarked,
