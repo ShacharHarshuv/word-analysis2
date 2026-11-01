@@ -33,7 +33,7 @@ describe("pickDictionaryDefinition", () => {
 
         assert.ok(picked, "expected a dictionary sense");
         assert.equal(
-          definitions.indexOf(picked),
+          definitions.findIndex((d) => d === picked),
           testCase.expectSenseIndex,
           `expected sense_${testCase.expectSenseIndex}: ${definitions[testCase.expectSenseIndex]?.meaning}`,
         );

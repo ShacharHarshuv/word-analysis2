@@ -9,7 +9,15 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import type Database from "better-sqlite3";
+
 import { byteLines } from "../corpus/byteLines.js";
+import {
+  readCachedDictionaryDefinitionsBatch,
+  storeDictionaryDefinitionsBatch,
+  type StoredDictionaryDefinition,
+} from "../db/dictionaryDefinitions.js";
+import { openAnalysisDb } from "../db/sqlite.js";
 
 const indexDirName = ".index";
 const dictionaryFileName = "kaikki.org-dictionary-Spanish.jsonl";
@@ -273,6 +281,49 @@ async function ensureIndex(dictionaryDir = defaultDictionaryDir) {
 }
 
 export async function getDictionaryDefinitions(
+  headwords: string | readonly string[],
+) {
+  const list = typeof headwords === "string" ? [headwords] : headwords;
+  const database = analysisDb();
+  const keys = [...new Set(list.map((h) => h.toLowerCase()))];
+  const byKey = readCachedDictionaryDefinitionsBatch(database, keys);
+
+  const missing = keys.filter((key) => byKey.get(key) === undefined);
+  if (missing.length > 0) {
+    const toStore = new Map<
+      string,
+      Awaited<ReturnType<typeof fetchKaikkiDictionaryDefinitions>>
+    >();
+    await Promise.all(
+      missing.map(async (key) => {
+        toStore.set(key, await fetchKaikkiDictionaryDefinitions(key));
+      }),
+    );
+    const stored = storeDictionaryDefinitionsBatch(database, toStore);
+    for (const [key, definitions] of stored) {
+      byKey.set(key, definitions);
+    }
+  }
+
+  const merged: StoredDictionaryDefinition[] = [];
+  for (const raw of list) {
+    const key = raw.toLowerCase();
+    const definitions = byKey.get(key);
+    if (definitions?.length) {
+      merged.push(...definitions);
+    }
+  }
+  return merged;
+}
+
+let sharedDb: Database.Database | undefined;
+
+function analysisDb() {
+  sharedDb ??= openAnalysisDb();
+  return sharedDb;
+}
+
+async function fetchKaikkiDictionaryDefinitions(
   word: string,
   dictionaryDir = defaultDictionaryDir,
 ): Promise<DictionaryDefinition[]> {

@@ -1,5 +1,5 @@
 import { getIndexedRandomPairWithRef } from "../corpus/index.js";
-import { getStoredDictionaryDefinitions } from "./storedDictionaryDefinitions.js";
+import { getDictionaryDefinitions } from "./dictionaryDefinitions.js";
 import { processCorpusSensePicks } from "./processCorpusSensePicks.js";
 
 const headword = "de";
@@ -28,7 +28,7 @@ while (pairs < targetPairs) {
   console.log("EN:", pair.english);
   console.log("ES:", pair.spanish);
 
-  const definitions = await getStoredDictionaryDefinitions(headword);
+  const definitions = await getDictionaryDefinitions(headword);
   const byId = new Map(definitions.map((d) => [d.id, d]));
 
   for (const occurrence of preview) {

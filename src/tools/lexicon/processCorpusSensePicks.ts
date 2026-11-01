@@ -9,7 +9,7 @@ import {
 import { openAnalysisDb } from "../db/sqlite.js";
 import { pickDictionaryDefinition } from "../typesafe/pickDictionaryDefinition.js";
 import { markWordOccurrenceAt, markWordOccurrences } from "./markWordOccurrences.js";
-import { getStoredDictionaryDefinitions } from "./storedDictionaryDefinitions.js";
+import { getDictionaryDefinitions } from "./dictionaryDefinitions.js";
 
 export type CorpusSentenceRef = {
   lineIndex: number;
@@ -73,7 +73,7 @@ export async function processCorpusSensePicks(
       continue;
     }
 
-    const definitions = await getStoredDictionaryDefinitions(headword);
+    const definitions = await getDictionaryDefinitions(headword);
     const picked = await pickDictionaryDefinition({
       headword,
       spanishMarked,
