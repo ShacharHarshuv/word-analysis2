@@ -20,4 +20,12 @@ export const pickDictionaryDefinitionGoldenCases = [
     english: "We're in the living room.",
     expectSenseIndex: 11,
   },
+  {
+    name: "antes de actuar — antes de (before)",
+    headword: "de",
+    spanishMarked: "Antes **de** actuar, piense en las consecuencias.",
+    english: "Before acting, think about the consequences.",
+    definitionHeadwords: ["de", "antes de"],
+    expectDefinitionWord: "antes de",
+  },
 ];

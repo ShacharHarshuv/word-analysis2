@@ -75,7 +75,7 @@ function senseKey(index: number) {
 }
 
 function formatSenseCriterion(def: DictionaryDefinition) {
-  const lines = [`[${def.partOfSpeech}] ${def.meaning}`];
+  const lines = [`[${def.word} · ${def.partOfSpeech}] ${def.meaning}`];
   if (def.synonyms.length > 0) {
     lines.push(`Synonyms: ${def.synonyms.join(", ")}`);
   }

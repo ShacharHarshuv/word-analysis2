@@ -23,7 +23,13 @@ describe("pickDictionaryDefinition", () => {
   }, () => {
     for (const testCase of pickDictionaryDefinitionGoldenCases) {
       it(testCase.name, async () => {
-        const definitions = await getDictionaryDefinitions(testCase.headword);
+        let definitionHeadwords: string | readonly string[];
+        if ("definitionHeadwords" in testCase) {
+          definitionHeadwords = testCase.definitionHeadwords!;
+        } else {
+          definitionHeadwords = testCase.headword;
+        }
+        const definitions = await getDictionaryDefinitions(definitionHeadwords);
         const picked = await pickDictionaryDefinition({
           headword: testCase.headword,
           spanishMarked: testCase.spanishMarked,
@@ -32,6 +38,10 @@ describe("pickDictionaryDefinition", () => {
         });
 
         assert.ok(picked, "expected a dictionary sense");
+        if ("expectDefinitionWord" in testCase) {
+          assert.equal(picked.word, testCase.expectDefinitionWord);
+          return;
+        }
         assert.equal(
           definitions.findIndex((d) => d === picked),
           testCase.expectSenseIndex,
