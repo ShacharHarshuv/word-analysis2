@@ -9,6 +9,7 @@ export type CorpusSenseEstimatedCountRow = {
   estimatedCount: number;
   sampleCount: number;
   definition: {
+    word: string;
     partOfSpeech: string;
     meaning: string;
     synonyms: string[];
@@ -21,6 +22,7 @@ type QueryRow = {
   dictionary_definition_id: number | null;
   estimated_count: number;
   sample_count: number;
+  dictionary_headword: string | null;
   part_of_speech: string | null;
   meaning: string | null;
   synonyms_json: string | null;
@@ -33,6 +35,7 @@ const listSql = `
     c.dictionary_definition_id,
     c.estimated_count,
     COALESCE(picks.sample_count, 0) AS sample_count,
+    d.headword AS dictionary_headword,
     d.part_of_speech,
     d.meaning,
     d.synonyms_json,
@@ -59,6 +62,7 @@ function rowToDefinition(row: QueryRow) {
     return null;
   }
   return {
+    word: row.dictionary_headword ?? "",
     partOfSpeech: row.part_of_speech,
     meaning: row.meaning ?? "",
     synonyms: row.synonyms_json

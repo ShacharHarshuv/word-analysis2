@@ -4,9 +4,11 @@ import type { Express } from "express";
 import { getCorpusSenseEstimatedCountDetail } from "../db/getCorpusSenseEstimatedCountDetail.js";
 import { listCorpusSenseEstimatedCounts } from "../db/listCorpusSenseEstimatedCounts.js";
 import { openAnalysisDb } from "../db/sqlite.js";
+import { registerCorpusSenseOccurrenceReprocessRoute } from "./registerCorpusSenseOccurrenceReprocessRoute.js";
 
 export function createInternalUiApp() {
   const app = express();
+  app.use(express.json());
   const db = openAnalysisDb();
 
   app.get("/api/health", (_req, res) => {
@@ -47,6 +49,8 @@ export function createInternalUiApp() {
       res.json(detail);
     },
   );
+
+  registerCorpusSenseOccurrenceReprocessRoute(app, db);
 
   return app;
 }

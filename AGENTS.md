@@ -2,6 +2,8 @@
 
 Write the absolute minimum. As little code as possible. As elegant as possible. Do not add stuff you are not asked to add, including arguments, extra checks safety etc.
 
+Do not add new public functions inside existing files, unless they are directly related to that file. Prefer a different file / folder for new things or expansions.
+
 # Agent guide
 
 Local TypeScript scripts for analysis tools (no server). Run via `npm run <script>` or `tsx` on entry files.

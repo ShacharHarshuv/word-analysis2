@@ -4,11 +4,29 @@ type Definition = NonNullable<CorpusSenseEstimatedCountRow["definition"]>;
 
 type Props = {
   definition: Definition;
+  truncate?: boolean;
 };
 
-export function DictionaryDefinitionBlock({ definition }: Props) {
+function definitionSummary(definition: Definition) {
+  const parts = [
+    `${definition.partOfSpeech} · ${definition.meaning}`,
+  ];
+  if (definition.synonyms.length > 0) {
+    parts.push(definition.synonyms.join(", "));
+  }
+  return parts.join(" · ");
+}
+
+export function DictionaryDefinitionBlock({ definition, truncate = false }: Props) {
+  const rootClass = truncate
+    ? "block min-w-0 truncate text-stone-700"
+    : "inline min-w-0 text-stone-700";
+
   return (
-    <span className="inline min-w-0 text-stone-700">
+    <span
+      className={rootClass}
+      title={truncate ? definitionSummary(definition) : undefined}
+    >
       <span className="font-medium uppercase text-stone-500">
         {definition.partOfSpeech}
       </span>

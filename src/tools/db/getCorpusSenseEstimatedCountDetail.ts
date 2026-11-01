@@ -13,6 +13,7 @@ export type CorpusSenseAnalyzedOccurrence = {
 export type DictionarySenseSummary = {
   dictionaryDefinitionId: number;
   definition: {
+    word: string;
     partOfSpeech: string;
     meaning: string;
     synonyms: string[];
@@ -28,6 +29,7 @@ export type CorpusSenseEstimatedCountDetail = {
   estimatedCount: number;
   sampleCount: number;
   definition: {
+    word: string;
     partOfSpeech: string;
     meaning: string;
     synonyms: string[];
@@ -41,6 +43,7 @@ export type CorpusSenseEstimatedCountDetail = {
 
 type CountRow = {
   estimated_count: number;
+  dictionary_headword: string | null;
   part_of_speech: string | null;
   meaning: string | null;
   synonyms_json: string | null;
@@ -63,6 +66,7 @@ function rowToDefinition(row: CountRow, dictionaryDefinitionId: number | null) {
     return null;
   }
   return {
+    word: row.dictionary_headword ?? "",
     partOfSpeech: row.part_of_speech,
     meaning: row.meaning ?? "",
     synonyms: row.synonyms_json
@@ -77,6 +81,7 @@ function rowToDefinition(row: CountRow, dictionaryDefinitionId: number | null) {
 const countBySenseSql = `
   SELECT
     c.estimated_count,
+    d.headword AS dictionary_headword,
     d.part_of_speech,
     d.meaning,
     d.synonyms_json,
@@ -89,6 +94,7 @@ const countBySenseSql = `
 const countByNullSenseSql = `
   SELECT
     c.estimated_count,
+    d.headword AS dictionary_headword,
     d.part_of_speech,
     d.meaning,
     d.synonyms_json,
@@ -193,6 +199,7 @@ export function getCorpusSenseEstimatedCountDetail(
   const dictionarySenses = cachedDefinitions.map((stored) => ({
     dictionaryDefinitionId: stored.id,
     definition: {
+      word: stored.word,
       partOfSpeech: stored.partOfSpeech,
       meaning: stored.meaning,
       synonyms: stored.synonyms,

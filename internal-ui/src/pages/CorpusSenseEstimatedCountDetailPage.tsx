@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import { fetchCorpusSenseEstimatedCountDetail } from "../api/client.js";
+import { fetchCorpusSenseEstimatedCountDetail, reprocessCorpusSenseOccurrence } from "../api/client.js";
 import type { CorpusSenseEstimatedCountDetail } from "../api/types.js";
 import { AnalyzedOccurrencesList } from "../components/corpus-sense-estimated-counts/AnalyzedOccurrencesList.js";
 import { DefinitionExamplesColumn } from "../components/corpus-sense-estimated-counts/DefinitionExamplesColumn.js";
@@ -9,6 +9,7 @@ import { DictionaryDefinitionBlock } from "../components/corpus-sense-estimated-
 import { HeadwordDictionarySensesSidebar } from "../components/corpus-sense-estimated-counts/HeadwordDictionarySensesSidebar.js";
 import { CorpusSenseCountStats } from "../components/corpus-sense-estimated-counts/CorpusSenseCountStats.js";
 import { parseSenseIdRouteParam } from "../lib/senseRoute.js";
+import { formatDictionaryDisplayWord } from "../lib/formatDictionaryDisplayWord.js";
 
 export function CorpusSenseEstimatedCountDetailPage() {
   const { headword = "", senseId = "" } = useParams();
@@ -16,17 +17,58 @@ export function CorpusSenseEstimatedCountDetailPage() {
   const parsedSenseId = parseSenseIdRouteParam(senseId);
 
   const [detail, setDetail] = useState<CorpusSenseEstimatedCountDetail | undefined>();
-  const [error, setError] = useState<string | undefined>();
+  const [loadError, setLoadError] = useState<string | undefined>();
+  const [reprocessError, setReprocessError] = useState<string | undefined>();
+  const [reprocessNotice, setReprocessNotice] = useState<string | undefined>();
+  const [reprocessingKey, setReprocessingKey] = useState<string | undefined>();
+
+  const reprocessOccurrence = (occurrence: CorpusSenseEstimatedCountDetail["occurrences"][number]) => {
+    const key = `${occurrence.corpusLineIndex}\0${occurrence.spanishMarked}\0${occurrence.english}`;
+    setReprocessingKey(key);
+    setReprocessError(undefined);
+    setReprocessNotice(undefined);
+
+    reprocessCorpusSenseOccurrence(decodedHeadword, senseId, {
+      spanishMarked: occurrence.spanishMarked,
+      english: occurrence.english,
+    })
+      .then((data) => {
+        const stillOnThisSense = data.occurrences.some(
+          (row) =>
+            row.corpusLineIndex === occurrence.corpusLineIndex &&
+            row.spanishMarked === occurrence.spanishMarked &&
+            row.english === occurrence.english,
+        );
+        setDetail(data);
+        if (parsedSenseId === null && stillOnThisSense) {
+          setReprocessNotice(
+            "Re-processed. Jev still chose no matching dictionary sense for this line.",
+          );
+        } else if (parsedSenseId === null && !stillOnThisSense) {
+          setReprocessNotice(
+            "Re-processed. This line now has a sense — check another sense in the sidebar.",
+          );
+        } else {
+          setReprocessNotice("Re-processed.");
+        }
+      })
+      .catch((err: unknown) => {
+        setReprocessError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => {
+        setReprocessingKey(undefined);
+      });
+  };
 
   useEffect(() => {
     if (parsedSenseId === undefined) {
-      setError("Invalid sense id in URL");
+      setLoadError("Invalid sense id in URL");
       setDetail(undefined);
       return;
     }
 
     let cancelled = false;
-    setError(undefined);
+    setLoadError(undefined);
     setDetail(undefined);
 
     fetchCorpusSenseEstimatedCountDetail(decodedHeadword, senseId)
@@ -38,7 +80,7 @@ export function CorpusSenseEstimatedCountDetailPage() {
       .catch((err: unknown) => {
         if (!cancelled) {
           setDetail(undefined);
-          setError(err instanceof Error ? err.message : String(err));
+          setLoadError(err instanceof Error ? err.message : String(err));
         }
       });
 
@@ -62,9 +104,9 @@ export function CorpusSenseEstimatedCountDetailPage() {
         <p className="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           Invalid sense id in URL
         </p>
-      ) : error ? (
+      ) : loadError ? (
         <p className="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
+          {loadError}
         </p>
       ) : detail === undefined ? (
         <p className="text-sm text-stone-500">Loading…</p>
@@ -72,7 +114,9 @@ export function CorpusSenseEstimatedCountDetailPage() {
         <div className="flex h-[calc(100dvh-6rem)] min-h-[20rem] flex-col">
           <header className="mb-4 shrink-0">
             <h1 className="text-lg font-semibold tracking-tight">
-              <span className="font-medium">{detail.headword}</span>
+              <span className="font-medium">
+                {formatDictionaryDisplayWord(detail.headword, detail.definition)}
+              </span>
               <span className="mx-2 font-normal text-stone-300">·</span>
               {detail.dictionaryDefinitionId == null ? (
                 <span className="font-normal italic text-stone-500">No sense detected</span>
@@ -119,9 +163,21 @@ export function CorpusSenseEstimatedCountDetailPage() {
                 <h2 className="mb-2 shrink-0 text-[0.65rem] font-medium uppercase tracking-wide text-stone-500">
                   Analyzed corpus lines
                 </h2>
+                {reprocessNotice ? (
+                  <p className="mb-2 rounded border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-700">
+                    {reprocessNotice}
+                  </p>
+                ) : null}
+                {reprocessError ? (
+                  <p className="mb-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                    {reprocessError}
+                  </p>
+                ) : null}
                 <AnalyzedOccurrencesList
                   occurrences={detail.occurrences}
                   scrollContained
+                  reprocessingKey={reprocessingKey}
+                  onReprocess={reprocessOccurrence}
                 />
               </section>
             </div>

@@ -4,20 +4,31 @@ type Props = {
   examples: DictionaryExample[];
 };
 
+function formatExample(example: DictionaryExample) {
+  return `${example.spanish} / ${example.english}`;
+}
+
 export function DefinitionExamplesColumn({ examples }: Props) {
   if (examples.length === 0) {
     return <span className="text-stone-300">—</span>;
   }
 
+  const first = examples[0]!;
+  const extraCount = examples.length - 1;
+  const hoverTitle =
+    extraCount > 0 ? examples.map(formatExample).join("\n") : undefined;
+
   return (
-    <ul className="space-y-0.5">
-      {examples.map((example, index) => (
-        <li key={index} className="leading-snug">
-          <span className="text-stone-800">{example.spanish}</span>
-          <span className="mx-1 text-stone-300">/</span>
-          <span className="text-stone-500">{example.english}</span>
-        </li>
-      ))}
-    </ul>
+    <p
+      className="truncate leading-snug"
+      title={hoverTitle}
+    >
+      <span className="text-stone-800">{first.spanish}</span>
+      <span className="mx-1 text-stone-300">/</span>
+      <span className="text-stone-500">{first.english}</span>
+      {extraCount > 0 ? (
+        <span className="text-stone-400"> …</span>
+      ) : null}
+    </p>
   );
 }

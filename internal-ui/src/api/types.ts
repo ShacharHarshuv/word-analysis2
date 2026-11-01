@@ -10,6 +10,7 @@ export type CorpusSenseEstimatedCountRow = {
   estimatedCount: number;
   sampleCount: number;
   definition: {
+    word: string;
     partOfSpeech: string;
     meaning: string;
     synonyms: string[];
@@ -31,6 +32,7 @@ export type CorpusSenseAnalyzedOccurrence = {
 export type DictionarySenseSummary = {
   dictionaryDefinitionId: number;
   definition: {
+    word: string;
     partOfSpeech: string;
     meaning: string;
     synonyms: string[];
@@ -46,6 +48,7 @@ export type CorpusSenseEstimatedCountDetail = {
   estimatedCount: number;
   sampleCount: number;
   definition: {
+    word: string;
     partOfSpeech: string;
     meaning: string;
     synonyms: string[];
