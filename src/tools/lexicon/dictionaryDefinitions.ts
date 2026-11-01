@@ -13,6 +13,7 @@ import type Database from "better-sqlite3";
 
 import { byteLines } from "../corpus/byteLines.js";
 import {
+  deleteStoredDictionaryHeadword,
   readCachedDictionaryDefinitionsBatch,
   storeDictionaryDefinitionsBatch,
   type StoredDictionaryDefinition,
@@ -53,10 +54,16 @@ type KaikkiSense = {
   examples?: KaikkiExample[];
 };
 
+type KaikkiForm = {
+  form: string;
+  tags?: string[];
+};
+
 type KaikkiEntry = {
   word: string;
   pos: string;
   senses: KaikkiSense[];
+  forms?: KaikkiForm[];
 };
 
 type WordIndex = Record<string, number[]>;
@@ -166,7 +173,10 @@ function parseExamples(
   return out;
 }
 
-function entryToDefinitions(entry: KaikkiEntry): DictionaryDefinition[] {
+function entryToDefinitions(
+  entry: KaikkiEntry,
+  headword = entry.word,
+): DictionaryDefinition[] {
   const definitions: DictionaryDefinition[] = [];
   for (const sense of entry.senses) {
     const meaning = senseMeaning(sense);
@@ -174,7 +184,7 @@ function entryToDefinitions(entry: KaikkiEntry): DictionaryDefinition[] {
       continue;
     }
     definitions.push({
-      word: entry.word,
+      word: headword,
       partOfSpeech: entry.pos,
       meaning,
       synonyms: sense.synonyms?.map((s) => s.word) ?? [],
@@ -308,7 +318,23 @@ export async function getDictionaryDefinitions(
   const merged: StoredDictionaryDefinition[] = [];
   for (const raw of list) {
     const key = raw.toLowerCase();
-    const definitions = byKey.get(key);
+    let definitions = byKey.get(key);
+    if (
+      definitions?.length === 0 &&
+      key.includes(" ") &&
+      !retriedEmptyPhraseLookups.has(key)
+    ) {
+      retriedEmptyPhraseLookups.add(key);
+      const fromCanonical = await fetchKaikkiDictionaryDefinitions(key);
+      if (fromCanonical.length > 0) {
+        deleteStoredDictionaryHeadword(database, key);
+        definitions = storeDictionaryDefinitionsBatch(
+          database,
+          new Map([[key, fromCanonical]]),
+        ).get(key);
+        byKey.set(key, definitions);
+      }
+    }
     if (definitions?.length) {
       merged.push(...definitions);
     }
@@ -317,6 +343,7 @@ export async function getDictionaryDefinitions(
 }
 
 let sharedDb: Database.Database | undefined;
+const retriedEmptyPhraseLookups = new Set<string>();
 
 function analysisDb() {
   sharedDb ??= openAnalysisDb();
@@ -327,29 +354,87 @@ async function fetchKaikkiDictionaryDefinitions(
   word: string,
   dictionaryDir = defaultDictionaryDir,
 ): Promise<DictionaryDefinition[]> {
-  const meta = await ensureIndex(dictionaryDir);
-  const wordIndex =
-    cachedWordIndex ??
-    (Object.assign(
-      Object.create(null),
-      JSON.parse(await readFile(meta.wordIndexPath, "utf8")),
-    ) as WordIndex);
-  cachedWordIndex = wordIndex;
+  const key = word.toLowerCase();
+  const direct = await loadLemmaDictionaryDefinitions(key, dictionaryDir);
+  if (direct.length > 0) {
+    return direct;
+  }
+  if (!key.includes(" ")) {
+    return [];
+  }
+  return loadCanonicalFormDictionaryDefinitions(key, dictionaryDir);
+}
 
-  const lineIndices = wordIndex[word.toLowerCase()];
+function hasCanonicalForm(entry: KaikkiEntry, phrase: string) {
+  const target = phrase.toLowerCase();
+  return entry.forms?.some(
+    (form) =>
+      form.form.toLowerCase() === target &&
+      form.tags?.includes("canonical"),
+  );
+}
+
+async function loadLemmaDictionaryDefinitions(
+  lemma: string,
+  dictionaryDir: string,
+) {
+  const meta = await ensureIndex(dictionaryDir);
+  const wordIndex = await loadWordIndex(meta);
+  const lineIndices = wordIndex[lemma];
   if (!lineIndices?.length) {
     return [];
   }
 
   const definitions: DictionaryDefinition[] = [];
   for (const lineIndex of lineIndices) {
-    const line = readLineAt(
-      meta.dictionaryPath,
-      meta.lineOffsetsPath,
-      lineIndex,
-    );
-    const entry = JSON.parse(line) as KaikkiEntry;
+    const entry = readKaikkiEntry(meta, lineIndex);
     definitions.push(...entryToDefinitions(entry));
   }
   return definitions;
+}
+
+async function loadCanonicalFormDictionaryDefinitions(
+  phrase: string,
+  dictionaryDir: string,
+) {
+  const meta = await ensureIndex(dictionaryDir);
+  const wordIndex = await loadWordIndex(meta);
+  const lemmas = [...new Set(phrase.split(/\s+/).filter(Boolean))];
+  const definitions: DictionaryDefinition[] = [];
+
+  for (const lemma of lemmas) {
+    const lineIndices = wordIndex[lemma.toLowerCase()];
+    if (!lineIndices?.length) {
+      continue;
+    }
+    for (const lineIndex of lineIndices) {
+      const entry = readKaikkiEntry(meta, lineIndex);
+      if (!hasCanonicalForm(entry, phrase)) {
+        continue;
+      }
+      definitions.push(...entryToDefinitions(entry, phrase));
+    }
+  }
+
+  return definitions;
+}
+
+async function loadWordIndex(meta: KaikkiIndexMeta) {
+  if (cachedWordIndex) {
+    return cachedWordIndex;
+  }
+  cachedWordIndex = Object.assign(
+    Object.create(null),
+    JSON.parse(await readFile(meta.wordIndexPath, "utf8")),
+  ) as WordIndex;
+  return cachedWordIndex;
+}
+
+function readKaikkiEntry(meta: KaikkiIndexMeta, lineIndex: number) {
+  const line = readLineAt(
+    meta.dictionaryPath,
+    meta.lineOffsetsPath,
+    lineIndex,
+  );
+  return JSON.parse(line) as KaikkiEntry;
 }

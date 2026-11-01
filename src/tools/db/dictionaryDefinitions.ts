@@ -137,6 +137,22 @@ export function readCachedDictionaryDefinitionsBatch(
   return out;
 }
 
+export function deleteStoredDictionaryHeadword(
+  db: Database.Database,
+  headword: string,
+) {
+  const key = normalizeHeadword(headword);
+  const remove = db.transaction(() => {
+    db.prepare("DELETE FROM dictionary_definitions WHERE headword = ?").run(
+      key,
+    );
+    db.prepare(
+      "DELETE FROM dictionary_headword_lookup WHERE headword = ?",
+    ).run(key);
+  });
+  remove();
+}
+
 export function storeDictionaryDefinitions(
   db: Database.Database,
   headword: string,
