@@ -1,7 +1,16 @@
 import type Database from "better-sqlite3";
 
-import { readCachedDictionaryDefinitions } from "./dictionaryDefinitions.js";
+import { readLookupDefinitionsBatch } from "./dictionaryDefinitions.js";
 import type { DictionaryExample } from "../lexicon/dictionaryDefinitions.js";
+
+export type DictionaryDefinitionDisplay = {
+  word: string;
+  partOfSpeech: string;
+  meaning: string;
+  synonyms: string[];
+  examples: DictionaryExample[];
+  inflectionNote?: string;
+};
 
 export type CorpusSenseAnalyzedOccurrence = {
   spanishMarked: string;
@@ -12,13 +21,7 @@ export type CorpusSenseAnalyzedOccurrence = {
 
 export type DictionarySenseSummary = {
   dictionaryDefinitionId: number;
-  definition: {
-    word: string;
-    partOfSpeech: string;
-    meaning: string;
-    synonyms: string[];
-    examples: DictionaryExample[];
-  };
+  definition: DictionaryDefinitionDisplay;
   estimatedCount: number | null;
   sampleCount: number | null;
 };
@@ -28,13 +31,7 @@ export type CorpusSenseEstimatedCountDetail = {
   dictionaryDefinitionId: number | null;
   estimatedCount: number;
   sampleCount: number;
-  definition: {
-    word: string;
-    partOfSpeech: string;
-    meaning: string;
-    synonyms: string[];
-    examples: DictionaryExample[];
-  } | null;
+  definition: DictionaryDefinitionDisplay | null;
   occurrences: CorpusSenseAnalyzedOccurrence[];
   dictionarySenses: DictionarySenseSummary[];
   nullSenseEstimatedCount: number | null;
@@ -61,7 +58,11 @@ function normalizeHeadword(headword: string) {
   return headword.toLowerCase();
 }
 
-function rowToDefinition(row: CountRow, dictionaryDefinitionId: number | null) {
+function rowToDefinition(
+  row: CountRow,
+  dictionaryDefinitionId: number | null,
+  inflectionNote?: string,
+) {
   if (dictionaryDefinitionId == null || row.part_of_speech == null) {
     return null;
   }
@@ -75,8 +76,15 @@ function rowToDefinition(row: CountRow, dictionaryDefinitionId: number | null) {
     examples: row.examples_json
       ? (JSON.parse(row.examples_json) as DictionaryExample[])
       : [],
+    ...(inflectionNote ? { inflectionNote } : {}),
   };
 }
+
+const inflectionNoteByDefinitionSql = `
+  SELECT dictionary_definition_id, inflection_note
+  FROM dictionary_surface_choices
+  WHERE surface_headword = ?
+`;
 
 const countBySenseSql = `
   SELECT
@@ -152,6 +160,44 @@ function countsByDefinitionId<T extends { dictionary_definition_id: number | nul
   return byId;
 }
 
+function inflectionNotesByDefinitionId(
+  db: Database.Database,
+  surfaceHeadword: string,
+) {
+  type NoteRow = { dictionary_definition_id: number; inflection_note: string | null };
+  const rows = db
+    .prepare(inflectionNoteByDefinitionSql)
+    .all(surfaceHeadword) as NoteRow[];
+  const byId = new Map<number, string>();
+  for (const row of rows) {
+    if (row.inflection_note) {
+      byId.set(row.dictionary_definition_id, row.inflection_note);
+    }
+  }
+  return byId;
+}
+
+function lookupDefinitionDisplay(
+  stored: {
+    id: number;
+    word: string;
+    partOfSpeech: string;
+    meaning: string;
+    synonyms: string[];
+    examples: DictionaryExample[];
+    inflectionNote?: string;
+  },
+): DictionaryDefinitionDisplay {
+  return {
+    word: stored.word,
+    partOfSpeech: stored.partOfSpeech,
+    meaning: stored.meaning,
+    synonyms: stored.synonyms,
+    examples: stored.examples,
+    ...(stored.inflectionNote ? { inflectionNote: stored.inflectionNote } : {}),
+  };
+}
+
 export function getCorpusSenseEstimatedCountDetail(
   db: Database.Database,
   headword: string,
@@ -175,18 +221,20 @@ export function getCorpusSenseEstimatedCountDetail(
           .prepare(occurrencesBySenseSql)
           .all(normalized, dictionaryDefinitionId) as OccurrenceRow[]);
 
-  const cachedDefinitions = readCachedDictionaryDefinitions(db, normalized) ?? [];
+  const lookupDefinitions =
+    readLookupDefinitionsBatch(db, [normalized]).get(normalized) ?? [];
+  const inflectionNotes = inflectionNotesByDefinitionId(db, normalized);
 
   if (!countRow) {
     if (dictionaryDefinitionId != null) {
-      const stored = cachedDefinitions.find(
+      const stored = lookupDefinitions.find(
         (row) => row.id === dictionaryDefinitionId,
       );
       if (!stored) {
         return undefined;
       }
     } else if (
-      cachedDefinitions.length === 0 &&
+      lookupDefinitions.length === 0 &&
       occurrenceRows.length === 0 &&
       !db.prepare("SELECT 1 FROM word_counts WHERE word = ?").get(normalized)
     ) {
@@ -210,23 +258,23 @@ export function getCorpusSenseEstimatedCountDetail(
     (row) => row.sample_count,
   );
 
-  const dictionarySenses = cachedDefinitions.map((stored) => ({
+  const dictionarySenses = lookupDefinitions.map((stored) => ({
     dictionaryDefinitionId: stored.id,
-    definition: {
-      word: stored.word,
-      partOfSpeech: stored.partOfSpeech,
-      meaning: stored.meaning,
-      synonyms: stored.synonyms,
-      examples: stored.examples,
-    },
+    definition: lookupDefinitionDisplay(stored),
     estimatedCount: estimatedByDefinitionId.get(stored.id) ?? null,
     sampleCount: samplesByDefinitionId.get(stored.id) ?? null,
   }));
 
-  const definitionFromCache =
+  const definitionFromLookup =
     dictionaryDefinitionId == null
       ? null
-      : cachedDefinitions.find((row) => row.id === dictionaryDefinitionId);
+      : lookupDefinitions.find((row) => row.id === dictionaryDefinitionId);
+
+  const inflectionNote =
+    dictionaryDefinitionId == null
+      ? undefined
+      : (definitionFromLookup?.inflectionNote ??
+        inflectionNotes.get(dictionaryDefinitionId));
 
   return {
     headword: normalized,
@@ -234,15 +282,9 @@ export function getCorpusSenseEstimatedCountDetail(
     estimatedCount: countRow?.estimated_count ?? 0,
     sampleCount: occurrenceRows.length,
     definition: countRow
-      ? rowToDefinition(countRow, dictionaryDefinitionId)
-      : definitionFromCache
-        ? {
-            word: definitionFromCache.word,
-            partOfSpeech: definitionFromCache.partOfSpeech,
-            meaning: definitionFromCache.meaning,
-            synonyms: definitionFromCache.synonyms,
-            examples: definitionFromCache.examples,
-          }
+      ? rowToDefinition(countRow, dictionaryDefinitionId, inflectionNote)
+      : definitionFromLookup
+        ? lookupDefinitionDisplay(definitionFromLookup)
         : null,
     occurrences: occurrenceRows.map((row) => ({
       spanishMarked: row.spanish_marked,

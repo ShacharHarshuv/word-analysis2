@@ -3,19 +3,22 @@ export type DictionaryExample = {
   english: string;
 };
 
+export type DictionaryDefinitionDisplay = {
+  word: string;
+  partOfSpeech: string;
+  meaning: string;
+  synonyms: string[];
+  examples: DictionaryExample[];
+  inflectionNote?: string;
+};
+
 export type CorpusSenseEstimatedCountRow = {
   rank: number;
   headword: string;
   dictionaryDefinitionId: number | null;
   estimatedCount: number;
   sampleCount: number;
-  definition: {
-    word: string;
-    partOfSpeech: string;
-    meaning: string;
-    synonyms: string[];
-    examples: DictionaryExample[];
-  } | null;
+  definition: DictionaryDefinitionDisplay | null;
 };
 
 export type CorpusSenseEstimatedCountsResponse = {
@@ -31,13 +34,7 @@ export type CorpusSenseAnalyzedOccurrence = {
 
 export type DictionarySenseSummary = {
   dictionaryDefinitionId: number;
-  definition: {
-    word: string;
-    partOfSpeech: string;
-    meaning: string;
-    synonyms: string[];
-    examples: DictionaryExample[];
-  };
+  definition: DictionaryDefinitionDisplay;
   estimatedCount: number | null;
   sampleCount: number | null;
 };
@@ -47,13 +44,7 @@ export type CorpusSenseEstimatedCountDetail = {
   dictionaryDefinitionId: number | null;
   estimatedCount: number;
   sampleCount: number;
-  definition: {
-    word: string;
-    partOfSpeech: string;
-    meaning: string;
-    synonyms: string[];
-    examples: DictionaryExample[];
-  } | null;
+  definition: DictionaryDefinitionDisplay | null;
   occurrences: CorpusSenseAnalyzedOccurrence[];
   dictionarySenses: DictionarySenseSummary[];
   nullSenseEstimatedCount: number | null;

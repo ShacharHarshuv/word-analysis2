@@ -14,6 +14,7 @@ export type CorpusSenseEstimatedCountRow = {
     meaning: string;
     synonyms: string[];
     examples: DictionaryExample[];
+    inflectionNote?: string;
   } | null;
 };
 
@@ -27,6 +28,7 @@ type QueryRow = {
   meaning: string | null;
   synonyms_json: string | null;
   examples_json: string | null;
+  inflection_note: string | null;
 };
 
 const listSql = `
@@ -39,9 +41,13 @@ const listSql = `
     d.part_of_speech,
     d.meaning,
     d.synonyms_json,
-    d.examples_json
+    d.examples_json,
+    sc.inflection_note
   FROM corpus_sense_estimated_counts c
   LEFT JOIN dictionary_definitions d ON d.id = c.dictionary_definition_id
+  LEFT JOIN dictionary_surface_choices sc
+    ON sc.surface_headword = c.headword
+    AND sc.dictionary_definition_id = c.dictionary_definition_id
   LEFT JOIN (
     SELECT
       headword,
@@ -71,6 +77,7 @@ function rowToDefinition(row: QueryRow) {
     examples: row.examples_json
       ? (JSON.parse(row.examples_json) as DictionaryExample[])
       : [],
+    ...(row.inflection_note ? { inflectionNote: row.inflection_note } : {}),
   };
 }
 

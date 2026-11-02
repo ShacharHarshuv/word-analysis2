@@ -4,6 +4,7 @@ import type { Express } from "express";
 import { getCorpusSenseEstimatedCountDetail } from "../db/getCorpusSenseEstimatedCountDetail.js";
 import { listCorpusSenseEstimatedCounts } from "../db/listCorpusSenseEstimatedCounts.js";
 import { openAnalysisDb } from "../db/sqlite.js";
+import { getDictionaryDefinitions } from "../lexicon/dictionaryDefinitions.js";
 import { registerCorpusSenseOccurrenceReprocessRoute } from "./registerCorpusSenseOccurrenceReprocessRoute.js";
 
 export function createInternalUiApp() {
@@ -21,7 +22,7 @@ export function createInternalUiApp() {
 
   app.get(
     "/api/corpus-sense-estimated-counts/:headword/:senseId",
-    (req, res) => {
+    async (req, res) => {
       const headword = req.params.headword;
       const senseIdParam = req.params.senseId;
       const dictionaryDefinitionId =
@@ -33,6 +34,15 @@ export function createInternalUiApp() {
 
       if (dictionaryDefinitionId === undefined) {
         res.status(400).json({ error: "Invalid sense id" });
+        return;
+      }
+
+      try {
+        await getDictionaryDefinitions(headword);
+      } catch (err) {
+        res.status(500).json({
+          error: err instanceof Error ? err.message : String(err),
+        });
         return;
       }
 
