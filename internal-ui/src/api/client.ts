@@ -1,6 +1,7 @@
 import type {
   CorpusSenseEstimatedCountDetail,
   CorpusSenseEstimatedCountsResponse,
+  ReprocessAllCorpusSenseOccurrencesResponse,
 } from "./types.js";
 
 async function getJson<T>(path: string): Promise<T> {
@@ -65,5 +66,105 @@ export function reprocessCorpusSenseOccurrence(
   return postJson<CorpusSenseEstimatedCountDetail>(
     `/api/corpus-sense-estimated-counts/${encodeURIComponent(headword)}/${encodeURIComponent(senseId)}/reprocess`,
     occurrence,
+  );
+}
+
+type ReprocessAllStreamEvent =
+  | { type: "progress"; completed: number; total: number }
+  | ({ type: "done" } & ReprocessAllCorpusSenseOccurrencesResponse)
+  | { type: "error"; error: string };
+
+async function readNdjsonStream<T>(
+  response: Response,
+  onLine: (event: unknown) => T | undefined,
+): Promise<T> {
+  if (!response.body) {
+    throw new Error("No response body");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let result: T | undefined;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.trim()) {
+        continue;
+      }
+      const parsed = onLine(JSON.parse(line) as unknown);
+      if (parsed !== undefined) {
+        result = parsed;
+      }
+    }
+  }
+
+  if (buffer.trim()) {
+    const parsed = onLine(JSON.parse(buffer) as unknown);
+    if (parsed !== undefined) {
+      result = parsed;
+    }
+  }
+
+  if (result === undefined) {
+    throw new Error("Stream ended without a result");
+  }
+  return result;
+}
+
+export async function reprocessAllCorpusSenseOccurrences(
+  headword: string,
+  senseId: string,
+  onProgress?: (completed: number, total: number) => void,
+) {
+  const response = await fetch(
+    `/api/corpus-sense-estimated-counts/${encodeURIComponent(headword)}/${encodeURIComponent(senseId)}/reprocess-all`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    },
+  );
+
+  if (!response.ok) {
+    const text = await response.text();
+    let message: string | undefined;
+    if (text) {
+      try {
+        const payload = JSON.parse(text) as { error?: string };
+        if (typeof payload.error === "string") {
+          message = payload.error;
+        }
+      } catch {
+        // ignore non-JSON bodies
+      }
+    }
+    throw new Error(message ?? `${response.status} ${response.statusText}`);
+  }
+
+  return readNdjsonStream<ReprocessAllCorpusSenseOccurrencesResponse>(
+    response,
+    (event) => {
+      const line = event as ReprocessAllStreamEvent;
+      if (line.type === "progress") {
+        onProgress?.(line.completed, line.total);
+        return undefined;
+      }
+      if (line.type === "error") {
+        throw new Error(line.error);
+      }
+      if (line.type === "done") {
+        const { type: _type, ...detail } = line;
+        return detail;
+      }
+      return undefined;
+    },
   );
 }

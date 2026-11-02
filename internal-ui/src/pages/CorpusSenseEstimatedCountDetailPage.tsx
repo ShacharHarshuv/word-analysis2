@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import { fetchCorpusSenseEstimatedCountDetail, reprocessCorpusSenseOccurrence } from "../api/client.js";
+import { fetchCorpusSenseEstimatedCountDetail, reprocessAllCorpusSenseOccurrences, reprocessCorpusSenseOccurrence } from "../api/client.js";
 import type { CorpusSenseEstimatedCountDetail } from "../api/types.js";
 import { AnalyzedOccurrencesList } from "../components/corpus-sense-estimated-counts/AnalyzedOccurrencesList.js";
 import { DefinitionExamplesColumn } from "../components/corpus-sense-estimated-counts/DefinitionExamplesColumn.js";
@@ -21,6 +21,46 @@ export function CorpusSenseEstimatedCountDetailPage() {
   const [reprocessError, setReprocessError] = useState<string | undefined>();
   const [reprocessNotice, setReprocessNotice] = useState<string | undefined>();
   const [reprocessingKey, setReprocessingKey] = useState<string | undefined>();
+  const [reprocessAllProgress, setReprocessAllProgress] = useState<
+    { completed: number; total: number } | undefined
+  >();
+
+  const reprocessAll = () => {
+    setReprocessingKey("all");
+    setReprocessError(undefined);
+    setReprocessNotice(undefined);
+    setReprocessAllProgress({
+      completed: 0,
+      total: detail?.occurrences.length ?? 0,
+    });
+
+    reprocessAllCorpusSenseOccurrences(decodedHeadword, senseId, (completed, total) => {
+      setReprocessAllProgress({ completed, total });
+    })
+      .then((data) => {
+        const { reprocessed, attempted, errors, ...detail } = data;
+        setDetail(detail);
+        if (errors.length > 0) {
+          setReprocessError(
+            `${errors.length} line(s) failed: ${errors.slice(0, 3).join("; ")}${errors.length > 3 ? "…" : ""}`,
+          );
+        }
+        setReprocessNotice(
+          reprocessed === attempted && detail.sampleCount === 0 && attempted > 0
+            ? `Re-analyzed ${reprocessed} line(s). None remain on this sense — check the sidebar for where they went.`
+            : `Re-analyzed ${reprocessed} of ${attempted} line(s) that were assigned to this sense.`,
+        );
+      })
+      .catch((err: unknown) => {
+        setReprocessError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => {
+        setReprocessingKey(undefined);
+        setReprocessAllProgress(undefined);
+      });
+  };
+
+  const reprocessAllBusy = reprocessingKey === "all";
 
   const reprocessOccurrence = (occurrence: CorpusSenseEstimatedCountDetail["occurrences"][number]) => {
     const key = `${occurrence.corpusLineIndex}\0${occurrence.spanishMarked}\0${occurrence.english}`;
@@ -160,9 +200,48 @@ export function CorpusSenseEstimatedCountDetailPage() {
               </section>
 
               <section className="flex min-h-0 flex-1 flex-col">
-                <h2 className="mb-2 shrink-0 text-[0.65rem] font-medium uppercase tracking-wide text-stone-500">
-                  Analyzed corpus lines
-                </h2>
+                <div className="mb-2 flex shrink-0 items-center justify-between gap-3">
+                  <h2 className="text-[0.65rem] font-medium uppercase tracking-wide text-stone-500">
+                    Analyzed corpus lines
+                  </h2>
+                  {detail.occurrences.length > 0 ? (
+                    <button
+                      type="button"
+                      className="rounded border border-stone-300 bg-white px-2 py-1 text-[0.65rem] font-medium uppercase tracking-wide text-stone-600 hover:bg-stone-50 disabled:opacity-40"
+                      disabled={reprocessingKey !== undefined}
+                      onClick={reprocessAll}
+                    >
+                      {reprocessAllBusy ? "Re-analyzing…" : "Re-analyze all"}
+                    </button>
+                  ) : null}
+                </div>
+                {reprocessAllProgress ? (
+                  <div className="mb-2 rounded border border-stone-200 bg-white px-3 py-2">
+                    <div className="mb-1.5 flex items-center justify-between text-xs text-stone-600">
+                      <span>Re-analyzing lines</span>
+                      <span className="tabular-nums">
+                        {reprocessAllProgress.completed} / {reprocessAllProgress.total}
+                      </span>
+                    </div>
+                    <div
+                      className="h-1.5 overflow-hidden rounded-full bg-stone-200"
+                      role="progressbar"
+                      aria-valuemin={0}
+                      aria-valuemax={reprocessAllProgress.total}
+                      aria-valuenow={reprocessAllProgress.completed}
+                    >
+                      <div
+                        className="h-full rounded-full bg-stone-700 transition-[width] duration-150"
+                        style={{
+                          width:
+                            reprocessAllProgress.total === 0
+                              ? "0%"
+                              : `${(100 * reprocessAllProgress.completed) / reprocessAllProgress.total}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ) : null}
                 {reprocessNotice ? (
                   <p className="mb-2 rounded border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-700">
                     {reprocessNotice}

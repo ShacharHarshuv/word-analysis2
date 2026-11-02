@@ -166,10 +166,6 @@ export function getCorpusSenseEstimatedCountDetail(
           .prepare(countBySenseSql)
           .get(normalized, dictionaryDefinitionId) as CountRow | undefined);
 
-  if (!countRow) {
-    return undefined;
-  }
-
   const occurrenceRows =
     dictionaryDefinitionId == null
       ? (db
@@ -178,6 +174,25 @@ export function getCorpusSenseEstimatedCountDetail(
       : (db
           .prepare(occurrencesBySenseSql)
           .all(normalized, dictionaryDefinitionId) as OccurrenceRow[]);
+
+  const cachedDefinitions = readCachedDictionaryDefinitions(db, normalized) ?? [];
+
+  if (!countRow) {
+    if (dictionaryDefinitionId != null) {
+      const stored = cachedDefinitions.find(
+        (row) => row.id === dictionaryDefinitionId,
+      );
+      if (!stored) {
+        return undefined;
+      }
+    } else if (
+      cachedDefinitions.length === 0 &&
+      occurrenceRows.length === 0 &&
+      !db.prepare("SELECT 1 FROM word_counts WHERE word = ?").get(normalized)
+    ) {
+      return undefined;
+    }
+  }
 
   const estimatedCountRows = db
     .prepare(estimatedCountsByHeadwordSql)
@@ -195,7 +210,6 @@ export function getCorpusSenseEstimatedCountDetail(
     (row) => row.sample_count,
   );
 
-  const cachedDefinitions = readCachedDictionaryDefinitions(db, normalized) ?? [];
   const dictionarySenses = cachedDefinitions.map((stored) => ({
     dictionaryDefinitionId: stored.id,
     definition: {
@@ -209,12 +223,27 @@ export function getCorpusSenseEstimatedCountDetail(
     sampleCount: samplesByDefinitionId.get(stored.id) ?? null,
   }));
 
+  const definitionFromCache =
+    dictionaryDefinitionId == null
+      ? null
+      : cachedDefinitions.find((row) => row.id === dictionaryDefinitionId);
+
   return {
     headword: normalized,
     dictionaryDefinitionId,
-    estimatedCount: countRow.estimated_count,
+    estimatedCount: countRow?.estimated_count ?? 0,
     sampleCount: occurrenceRows.length,
-    definition: rowToDefinition(countRow, dictionaryDefinitionId),
+    definition: countRow
+      ? rowToDefinition(countRow, dictionaryDefinitionId)
+      : definitionFromCache
+        ? {
+            word: definitionFromCache.word,
+            partOfSpeech: definitionFromCache.partOfSpeech,
+            meaning: definitionFromCache.meaning,
+            synonyms: definitionFromCache.synonyms,
+            examples: definitionFromCache.examples,
+          }
+        : null,
     occurrences: occurrenceRows.map((row) => ({
       spanishMarked: row.spanish_marked,
       english: row.english,

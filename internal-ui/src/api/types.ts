@@ -59,3 +59,10 @@ export type CorpusSenseEstimatedCountDetail = {
   nullSenseEstimatedCount: number | null;
   nullSenseSampleCount: number | null;
 };
+
+export type ReprocessAllCorpusSenseOccurrencesResponse =
+  CorpusSenseEstimatedCountDetail & {
+    reprocessed: number;
+    attempted: number;
+    errors: string[];
+  };
