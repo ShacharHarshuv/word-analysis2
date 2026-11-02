@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { fetchCorpusSenseEstimatedCounts } from "../api/client.js";
 import type { CorpusSenseEstimatedCountRow } from "../api/types.js";
@@ -7,6 +7,13 @@ import { SenseEstimatedCountsList } from "../components/corpus-sense-estimated-c
 export function CorpusSenseEstimatedCountsPage() {
   const [rows, setRows] = useState<CorpusSenseEstimatedCountRow[] | undefined>();
   const [error, setError] = useState<string | undefined>();
+  const [hideSingleSampleRows, setHideSingleSampleRows] = useState(false);
+
+  const visibleRows = useMemo(() => {
+    if (!rows) return undefined;
+    if (!hideSingleSampleRows) return rows;
+    return rows.filter((row) => row.sampleCount !== 1);
+  }, [rows, hideSingleSampleRows]);
 
   useEffect(() => {
     let cancelled = false;
@@ -47,12 +54,28 @@ export function CorpusSenseEstimatedCountsPage() {
         </p>
       ) : rows === undefined ? (
         <p className="text-sm text-stone-500">Loading…</p>
-      ) : (
+      ) : visibleRows ? (
         <>
-          <p className="mb-2 text-xs text-stone-500">{rows.length} rows</p>
-          <SenseEstimatedCountsList rows={rows} />
+          <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500">
+            <p>
+              {visibleRows.length} rows
+              {hideSingleSampleRows && visibleRows.length !== rows.length
+                ? ` (${rows.length - visibleRows.length} hidden)`
+                : null}
+            </p>
+            <label className="flex cursor-pointer items-center gap-1.5 text-stone-700">
+              <input
+                type="checkbox"
+                checked={hideSingleSampleRows}
+                onChange={(e) => setHideSingleSampleRows(e.target.checked)}
+                className="size-3.5 rounded border-stone-300"
+              />
+              Hide rows with only 1 sample
+            </label>
+          </div>
+          <SenseEstimatedCountsList rows={visibleRows} />
         </>
-      )}
+      ) : null}
     </div>
   );
 }
