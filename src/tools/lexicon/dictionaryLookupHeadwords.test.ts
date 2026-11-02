@@ -12,4 +12,14 @@ describe("dictionaryLookupHeadwords", () => {
       "de actuar",
     ]);
   });
+
+  it("does not surface acabar de from conjugated acabo de", () => {
+    const spanish =
+      "Acabo de regresar a Komori porque no puedo enfrentarme a mis problemas.";
+    assert.deepEqual(dictionaryLookupHeadwords(spanish, "de", 0), [
+      "de",
+      "acabo de",
+      "de regresar",
+    ]);
+  });
 });

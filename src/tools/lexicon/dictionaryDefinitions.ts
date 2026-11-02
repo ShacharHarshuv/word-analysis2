@@ -483,8 +483,14 @@ function analysisDb() {
 async function fetchSurfaceDictionaryChoices(
   word: string,
   dictionaryDir = defaultDictionaryDir,
+  triedPhrases: Set<string> = new Set(),
 ): Promise<SurfaceDictionaryChoice[]> {
   const key = word.toLowerCase();
+  if (triedPhrases.has(key)) {
+    return [];
+  }
+  triedPhrases.add(key);
+
   const meta = await ensureIndex(dictionaryDir);
   const wordIndex = await loadWordIndex(meta);
   const lineIndices = wordIndex[key];
@@ -502,11 +508,28 @@ async function fetchSurfaceDictionaryChoices(
     return [];
   }
 
+  const normalized = normalizePhraseWithCanonicalForms(meta, wordIndex, key);
+  if (normalized) {
+    const fromNormalized = await fetchSurfaceDictionaryChoices(
+      normalized,
+      dictionaryDir,
+      triedPhrases,
+    );
+    if (fromNormalized.length > 0) {
+      return fromNormalized;
+    }
+  }
+
   const definitions = await loadCanonicalFormDictionaryDefinitions(
     key,
-    dictionaryDir,
+    meta,
+    wordIndex,
   );
-  return definitions.map((definition) => ({ definition }));
+  if (definitions.length > 0) {
+    return definitions.map((definition) => ({ definition }));
+  }
+
+  return [];
 }
 
 async function fetchKaikkiDictionaryDefinitions(
@@ -526,12 +549,57 @@ function hasCanonicalForm(entry: KaikkiEntry, phrase: string) {
   );
 }
 
+function surfaceWordLemma(
+  meta: KaikkiIndexMeta,
+  wordIndex: WordIndex,
+  word: string,
+) {
+  const lineIndices = wordIndex[word.toLowerCase()];
+  if (!lineIndices?.length) {
+    return undefined;
+  }
+  for (const lineIndex of lineIndices) {
+    const entry = readKaikkiEntry(meta, lineIndex);
+    for (const sense of entry.senses) {
+      for (const form of sense.form_of ?? []) {
+        if (lemmaInIndex(form.word, wordIndex)) {
+          return form.word;
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
+function normalizePhraseWithCanonicalForms(
+  meta: KaikkiIndexMeta,
+  wordIndex: WordIndex,
+  phrase: string,
+) {
+  const tokens = phrase.split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) {
+    return undefined;
+  }
+  let changed = false;
+  const normalized = tokens.map((token) => {
+    const lemma = surfaceWordLemma(meta, wordIndex, token);
+    if (lemma && lemma.toLowerCase() !== token.toLowerCase()) {
+      changed = true;
+      return lemma;
+    }
+    return token;
+  });
+  if (!changed) {
+    return undefined;
+  }
+  return normalized.join(" ");
+}
+
 async function loadCanonicalFormDictionaryDefinitions(
   phrase: string,
-  dictionaryDir: string,
+  meta: KaikkiIndexMeta,
+  wordIndex: WordIndex,
 ) {
-  const meta = await ensureIndex(dictionaryDir);
-  const wordIndex = await loadWordIndex(meta);
   const lemmas = [...new Set(phrase.split(/\s+/).filter(Boolean))];
   const definitions: DictionaryDefinition[] = [];
 

@@ -17,6 +17,16 @@ describe("getDictionaryDefinitions", () => {
     assert.ok(merged.every((d) => d.id > 0));
   });
 
+  it("resolves acabo de to acabar de via lemma normalization", async () => {
+    const merged = await getDictionaryDefinitions([
+      "de",
+      "acabo de",
+      "de regresar",
+    ]);
+    assert.ok(merged.some((d) => d.word === "acabar de"));
+    assert.ok(!merged.some((d) => d.word === "de regresar"));
+  });
+
   it("es expands ser verb senses and keeps plural-of-e as one choice", async () => {
     const db = openAnalysisDb();
     clearSurfaceDictionaryLookup(db, "es");

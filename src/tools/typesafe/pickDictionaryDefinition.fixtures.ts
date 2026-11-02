@@ -28,4 +28,13 @@ export const pickDictionaryDefinitionGoldenCases = [
     definitionHeadwords: ["de", "antes de"],
     expectDefinitionWord: "antes de",
   },
+  {
+    name: "acabo de regresar — acabar de (just / recently)",
+    headword: "de",
+    spanishMarked:
+      "Acabo **de** regresar a Komori porque no puedo enfrentarme a mis problemas.",
+    english: "I just came back to Komori because I can't face my problems.",
+    definitionHeadwords: ["de", "acabo de", "de regresar"],
+    expectDefinitionWord: "acabar de",
+  },
 ];

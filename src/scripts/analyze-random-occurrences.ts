@@ -14,7 +14,7 @@ const START_INDEX = 1;
 const END_INDEX = 10;
 
 /** Target stored sense picks (one per marked occurrence) per headword. */
-const SAMPLE_PER_WORD = 500;
+const SAMPLE_PER_WORD = 100;
 
 const MAX_DRAW_ATTEMPTS_PER_SAMPLE = 50;
 
