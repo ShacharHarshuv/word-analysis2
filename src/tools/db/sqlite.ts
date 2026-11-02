@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { clearCorpusOccurrenceIndex } from "./corpusOccurrenceIndex.js";
 
-export const schemaVersion = 6;
+export const schemaVersion = 7;
 
 const defaultDbPath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -86,11 +86,39 @@ function occurrenceWordsHasSampleCount(db: Database.Database) {
   return columns.some((column) => column.name === "sample_count");
 }
 
+function surfaceChoicesTableExists(db: Database.Database) {
+  const row = db
+    .prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'dictionary_surface_choices'",
+    )
+    .get();
+  return row !== undefined;
+}
+
 function migrateToV6(db: Database.Database) {
   if (!occurrenceWordsHasSampleCount(db)) {
     db.exec(`
       ALTER TABLE corpus_word_occurrence_words
       ADD COLUMN sample_count INTEGER NOT NULL DEFAULT 0;
+    `);
+  }
+
+  migrateToV7(db);
+}
+
+function migrateToV7(db: Database.Database) {
+  if (!surfaceChoicesTableExists(db)) {
+    db.exec(`
+      CREATE TABLE dictionary_surface_choices (
+        surface_headword TEXT NOT NULL,
+        dictionary_definition_id INTEGER NOT NULL REFERENCES dictionary_definitions (id),
+        sort_order INTEGER NOT NULL,
+        inflection_note TEXT,
+        PRIMARY KEY (surface_headword, dictionary_definition_id)
+      );
+
+      CREATE INDEX dictionary_surface_choices_headword_idx
+        ON dictionary_surface_choices (surface_headword);
     `);
   }
 

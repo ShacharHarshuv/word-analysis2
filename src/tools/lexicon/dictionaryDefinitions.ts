@@ -14,9 +14,11 @@ import type Database from "better-sqlite3";
 import { byteLines } from "../corpus/byteLines.js";
 import {
   deleteStoredDictionaryHeadword,
-  readCachedDictionaryDefinitionsBatch,
-  storeDictionaryDefinitionsBatch,
+  readLookupDefinitionsBatch,
+  storeSurfaceDictionaryLookup,
+  storeSurfaceDictionaryLookupBatch,
   type StoredDictionaryDefinition,
+  type SurfaceDictionaryChoice,
 } from "../db/dictionaryDefinitions.js";
 import { openAnalysisDb } from "../db/sqlite.js";
 
@@ -47,11 +49,18 @@ type KaikkiExample = {
   bold_translation_offsets?: [number, number][];
 };
 
+type KaikkiFormOf = { word: string; extra?: string };
+
+type KaikkiLink = [string, string?];
+
 type KaikkiSense = {
   glosses?: string[];
   raw_glosses?: string[];
   synonyms?: KaikkiSynonym[];
   examples?: KaikkiExample[];
+  tags?: string[];
+  form_of?: KaikkiFormOf[];
+  links?: KaikkiLink[];
 };
 
 type KaikkiForm = {
@@ -173,25 +182,148 @@ function parseExamples(
   return out;
 }
 
+function senseToDefinition(
+  entry: KaikkiEntry,
+  sense: KaikkiSense,
+  headword: string,
+): DictionaryDefinition | undefined {
+  const meaning = senseMeaning(sense);
+  if (!meaning) {
+    return undefined;
+  }
+  return {
+    word: headword,
+    partOfSpeech: entry.pos,
+    meaning,
+    synonyms: sense.synonyms?.map((s) => s.word) ?? [],
+    examples: parseExamples(sense.examples),
+  };
+}
+
 function entryToDefinitions(
   entry: KaikkiEntry,
   headword = entry.word,
 ): DictionaryDefinition[] {
   const definitions: DictionaryDefinition[] = [];
   for (const sense of entry.senses) {
-    const meaning = senseMeaning(sense);
-    if (!meaning) {
-      continue;
+    const def = senseToDefinition(entry, sense, headword);
+    if (def) {
+      definitions.push(def);
     }
-    definitions.push({
-      word: headword,
-      partOfSpeech: entry.pos,
-      meaning,
-      synonyms: sense.synonyms?.map((s) => s.word) ?? [],
-      examples: parseExamples(sense.examples),
-    });
   }
   return definitions;
+}
+
+function isFormOfSense(sense: KaikkiSense) {
+  return (sense.form_of?.length ?? 0) > 0;
+}
+
+function lemmaInIndex(word: string, wordIndex: WordIndex) {
+  return wordIndex[word.toLowerCase()] !== undefined;
+}
+
+function resolveFormOfLemma(sense: KaikkiSense, wordIndex: WordIndex) {
+  for (const form of sense.form_of ?? []) {
+    if (lemmaInIndex(form.word, wordIndex)) {
+      return form.word;
+    }
+  }
+  for (const link of sense.links ?? []) {
+    const target = link[0];
+    if (typeof target !== "string") {
+      continue;
+    }
+    if (link[1]?.endsWith("#Spanish") && lemmaInIndex(target, wordIndex)) {
+      return target;
+    }
+  }
+  return undefined;
+}
+
+function choiceDedupKey(def: DictionaryDefinition) {
+  return `${def.word.toLowerCase()}\0${def.partOfSpeech}\0${def.meaning}`;
+}
+
+function dedupeChoices(choices: SurfaceDictionaryChoice[]) {
+  const seen = new Set<string>();
+  const out: SurfaceDictionaryChoice[] = [];
+  for (const choice of choices) {
+    const key = choiceDedupKey(choice.definition);
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    out.push(choice);
+  }
+  return out;
+}
+
+function expandVerbFormOfSense(
+  meta: KaikkiIndexMeta,
+  wordIndex: WordIndex,
+  surfaceEntry: KaikkiEntry,
+  sense: KaikkiSense,
+) {
+  const lemma = resolveFormOfLemma(sense, wordIndex);
+  if (!lemma) {
+    return [];
+  }
+  const inflectionNote = senseMeaning(sense);
+  const lineIndices = wordIndex[lemma.toLowerCase()];
+  if (!lineIndices?.length) {
+    return [];
+  }
+
+  const choices: SurfaceDictionaryChoice[] = [];
+  for (const lineIndex of lineIndices) {
+    const lemmaEntry = readKaikkiEntry(meta, lineIndex);
+    if (lemmaEntry.pos !== surfaceEntry.pos) {
+      continue;
+    }
+    for (const lemmaSense of lemmaEntry.senses) {
+      if (isFormOfSense(lemmaSense)) {
+        continue;
+      }
+      const def = senseToDefinition(lemmaEntry, lemmaSense, lemma);
+      if (!def) {
+        continue;
+      }
+      choices.push({
+        definition: def,
+        inflectionNote,
+      });
+    }
+  }
+  return choices;
+}
+
+function surfaceEntryChoices(
+  meta: KaikkiIndexMeta,
+  wordIndex: WordIndex,
+  surface: string,
+  entry: KaikkiEntry,
+) {
+  const choices: SurfaceDictionaryChoice[] = [];
+  for (const sense of entry.senses) {
+    if (isFormOfSense(sense) && entry.pos === "verb") {
+      const expanded = expandVerbFormOfSense(meta, wordIndex, entry, sense);
+      if (expanded.length > 0) {
+        choices.push(...expanded);
+        continue;
+      }
+    }
+
+    const def = senseToDefinition(
+      entry,
+      sense,
+      isFormOfSense(sense) ? surface : entry.word,
+    );
+    if (!def) {
+      continue;
+    }
+    choices.push({ definition: def });
+  }
+  return choices;
 }
 
 async function readMeta(indexPath: string) {
@@ -296,20 +428,17 @@ export async function getDictionaryDefinitions(
   const list = typeof headwords === "string" ? [headwords] : headwords;
   const database = analysisDb();
   const keys = [...new Set(list.map((h) => h.toLowerCase()))];
-  const byKey = readCachedDictionaryDefinitionsBatch(database, keys);
+  const byKey = readLookupDefinitionsBatch(database, keys);
 
   const missing = keys.filter((key) => byKey.get(key) === undefined);
   if (missing.length > 0) {
-    const toStore = new Map<
-      string,
-      Awaited<ReturnType<typeof fetchKaikkiDictionaryDefinitions>>
-    >();
+    const toStore = new Map<string, SurfaceDictionaryChoice[]>();
     await Promise.all(
       missing.map(async (key) => {
-        toStore.set(key, await fetchKaikkiDictionaryDefinitions(key));
+        toStore.set(key, await fetchSurfaceDictionaryChoices(key));
       }),
     );
-    const stored = storeDictionaryDefinitionsBatch(database, toStore);
+    const stored = storeSurfaceDictionaryLookupBatch(database, toStore);
     for (const [key, definitions] of stored) {
       byKey.set(key, definitions);
     }
@@ -325,13 +454,14 @@ export async function getDictionaryDefinitions(
       !retriedEmptyPhraseLookups.has(key)
     ) {
       retriedEmptyPhraseLookups.add(key);
-      const fromCanonical = await fetchKaikkiDictionaryDefinitions(key);
+      const fromCanonical = await fetchSurfaceDictionaryChoices(key);
       if (fromCanonical.length > 0) {
         deleteStoredDictionaryHeadword(database, key);
-        definitions = storeDictionaryDefinitionsBatch(
+        definitions = storeSurfaceDictionaryLookup(
           database,
-          new Map([[key, fromCanonical]]),
-        ).get(key);
+          key,
+          fromCanonical,
+        );
         byKey.set(key, definitions);
       }
     }
@@ -350,19 +480,41 @@ function analysisDb() {
   return sharedDb;
 }
 
+async function fetchSurfaceDictionaryChoices(
+  word: string,
+  dictionaryDir = defaultDictionaryDir,
+): Promise<SurfaceDictionaryChoice[]> {
+  const key = word.toLowerCase();
+  const meta = await ensureIndex(dictionaryDir);
+  const wordIndex = await loadWordIndex(meta);
+  const lineIndices = wordIndex[key];
+
+  if (lineIndices?.length) {
+    const choices: SurfaceDictionaryChoice[] = [];
+    for (const lineIndex of lineIndices) {
+      const entry = readKaikkiEntry(meta, lineIndex);
+      choices.push(...surfaceEntryChoices(meta, wordIndex, key, entry));
+    }
+    return dedupeChoices(choices);
+  }
+
+  if (!key.includes(" ")) {
+    return [];
+  }
+
+  const definitions = await loadCanonicalFormDictionaryDefinitions(
+    key,
+    dictionaryDir,
+  );
+  return definitions.map((definition) => ({ definition }));
+}
+
 async function fetchKaikkiDictionaryDefinitions(
   word: string,
   dictionaryDir = defaultDictionaryDir,
 ): Promise<DictionaryDefinition[]> {
-  const key = word.toLowerCase();
-  const direct = await loadLemmaDictionaryDefinitions(key, dictionaryDir);
-  if (direct.length > 0) {
-    return direct;
-  }
-  if (!key.includes(" ")) {
-    return [];
-  }
-  return loadCanonicalFormDictionaryDefinitions(key, dictionaryDir);
+  const choices = await fetchSurfaceDictionaryChoices(word, dictionaryDir);
+  return choices.map((choice) => choice.definition);
 }
 
 function hasCanonicalForm(entry: KaikkiEntry, phrase: string) {
@@ -372,25 +524,6 @@ function hasCanonicalForm(entry: KaikkiEntry, phrase: string) {
       form.form.toLowerCase() === target &&
       form.tags?.includes("canonical"),
   );
-}
-
-async function loadLemmaDictionaryDefinitions(
-  lemma: string,
-  dictionaryDir: string,
-) {
-  const meta = await ensureIndex(dictionaryDir);
-  const wordIndex = await loadWordIndex(meta);
-  const lineIndices = wordIndex[lemma];
-  if (!lineIndices?.length) {
-    return [];
-  }
-
-  const definitions: DictionaryDefinition[] = [];
-  for (const lineIndex of lineIndices) {
-    const entry = readKaikkiEntry(meta, lineIndex);
-    definitions.push(...entryToDefinitions(entry));
-  }
-  return definitions;
 }
 
 async function loadCanonicalFormDictionaryDefinitions(
