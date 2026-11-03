@@ -4,16 +4,64 @@ import { fetchCorpusSenseEstimatedCounts } from "../api/client.js";
 import type { CorpusSenseEstimatedCountRow } from "../api/types.js";
 import { SenseEstimatedCountsList } from "../components/corpus-sense-estimated-counts/SenseEstimatedCountsList.js";
 
+function mergeVisibleCorpusSenseEstimatedCounts(
+  rows: CorpusSenseEstimatedCountRow[],
+  unanalyzedHeadwords: { headword: string; count: number }[],
+  hideSingleSampleRows: boolean,
+) {
+  const analyzed = hideSingleSampleRows
+    ? rows.filter((row) => row.sampleCount !== 1)
+    : rows;
+
+  const minEstimated =
+    analyzed.length === 0
+      ? undefined
+      : Math.min(...analyzed.map((row) => row.estimatedCount));
+
+  const unanalyzed =
+    minEstimated === undefined
+      ? []
+      : unanalyzedHeadwords
+          .filter((row) => row.count > minEstimated)
+          .map(
+            (row) =>
+              ({
+                rank: 0,
+                headword: row.headword,
+                dictionaryDefinitionId: null,
+                estimatedCount: row.count,
+                sampleCount: 0,
+                definition: null,
+                unanalyzed: true,
+              }) satisfies CorpusSenseEstimatedCountRow,
+          );
+
+  return [...analyzed, ...unanalyzed]
+    .sort(
+      (a, b) =>
+        b.estimatedCount - a.estimatedCount ||
+        a.headword.localeCompare(b.headword) ||
+        (a.dictionaryDefinitionId ?? -1) - (b.dictionaryDefinitionId ?? -1),
+    )
+    .map((row, index) => ({ ...row, rank: index + 1 }));
+}
+
 export function CorpusSenseEstimatedCountsPage() {
   const [rows, setRows] = useState<CorpusSenseEstimatedCountRow[] | undefined>();
+  const [unanalyzedHeadwords, setUnanalyzedHeadwords] = useState<
+    { headword: string; count: number }[] | undefined
+  >();
   const [error, setError] = useState<string | undefined>();
   const [hideSingleSampleRows, setHideSingleSampleRows] = useState(false);
 
   const visibleRows = useMemo(() => {
-    if (!rows) return undefined;
-    if (!hideSingleSampleRows) return rows;
-    return rows.filter((row) => row.sampleCount !== 1);
-  }, [rows, hideSingleSampleRows]);
+    if (!rows || !unanalyzedHeadwords) return undefined;
+    return mergeVisibleCorpusSenseEstimatedCounts(
+      rows,
+      unanalyzedHeadwords,
+      hideSingleSampleRows,
+    );
+  }, [rows, unanalyzedHeadwords, hideSingleSampleRows]);
 
   const senseCountByHeadword = useMemo(() => {
     if (!rows) return undefined;
@@ -32,6 +80,7 @@ export function CorpusSenseEstimatedCountsPage() {
       .then((data) => {
         if (!cancelled) {
           setRows(data.rows);
+          setUnanalyzedHeadwords(data.unanalyzedHeadwords);
         }
       })
       .catch((err: unknown) => {
@@ -63,15 +112,18 @@ export function CorpusSenseEstimatedCountsPage() {
         <p className="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {error}
         </p>
-      ) : rows === undefined ? (
+      ) : rows === undefined || unanalyzedHeadwords === undefined ? (
         <p className="text-sm text-stone-500">Loading…</p>
       ) : visibleRows && senseCountByHeadword ? (
         <>
           <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500">
             <p>
               {visibleRows.length} rows
-              {hideSingleSampleRows && visibleRows.length !== rows.length
-                ? ` (${rows.length - visibleRows.length} hidden)`
+              {hideSingleSampleRows
+                ? (() => {
+                    const hidden = rows.filter((row) => row.sampleCount === 1).length;
+                    return hidden ? ` (${hidden} single-sample hidden)` : null;
+                  })()
                 : null}
             </p>
             <label className="flex cursor-pointer items-center gap-1.5 text-stone-700">

@@ -8,7 +8,7 @@ import { DictionaryDefinitionBlock } from "./DictionaryDefinitionBlock.js";
 
 type Props = {
   row: CorpusSenseEstimatedCountRow;
-  senseCount: number;
+  senseCount: number | null;
 };
 
 const rowGridClass =
@@ -16,18 +16,18 @@ const rowGridClass =
 
 export const senseEstimatedCountRowGridClass = rowGridClass;
 
-export function SenseEstimatedCountRow({ row, senseCount }: Props) {
+function SenseEstimatedCountRowContent({
+  row,
+  senseCount,
+}: Props) {
   return (
-    <Link
-      to={corpusSenseEstimatedCountDetailPath(row.headword, row.dictionaryDefinitionId)}
-      className={`${rowGridClass} block text-inherit no-underline transition-colors hover:bg-stone-50`}
-    >
+    <>
       <span className="tabular-nums font-mono text-stone-400">{row.rank}</span>
       <span className="truncate font-medium text-stone-900">
         {formatDictionaryDisplayWord(row.headword, row.definition)}
       </span>
       <span className="text-right tabular-nums font-mono text-stone-700">
-        {senseCount.toLocaleString()}
+        {senseCount == null ? "—" : senseCount.toLocaleString()}
       </span>
       <span className="text-right tabular-nums font-mono text-stone-800">
         {row.estimatedCount.toLocaleString()}
@@ -49,6 +49,25 @@ export function SenseEstimatedCountRow({ row, senseCount }: Props) {
           <span className="text-stone-300">—</span>
         )}
       </span>
+    </>
+  );
+}
+
+export function SenseEstimatedCountRow({ row, senseCount }: Props) {
+  if (row.unanalyzed) {
+    return (
+      <div className={`${rowGridClass} text-stone-700`}>
+        <SenseEstimatedCountRowContent row={row} senseCount={senseCount} />
+      </div>
+    );
+  }
+
+  return (
+    <Link
+      to={corpusSenseEstimatedCountDetailPath(row.headword, row.dictionaryDefinitionId)}
+      className={`${rowGridClass} block text-inherit no-underline transition-colors hover:bg-stone-50`}
+    >
+      <SenseEstimatedCountRowContent row={row} senseCount={senseCount} />
     </Link>
   );
 }

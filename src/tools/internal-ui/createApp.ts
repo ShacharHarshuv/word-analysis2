@@ -2,7 +2,10 @@ import express from "express";
 import type { Express } from "express";
 
 import { getCorpusSenseEstimatedCountDetail } from "../db/getCorpusSenseEstimatedCountDetail.js";
-import { listCorpusSenseEstimatedCounts } from "../db/listCorpusSenseEstimatedCounts.js";
+import {
+  listCorpusSenseEstimatedCounts,
+  listUnanalyzedWordCounts,
+} from "../db/listCorpusSenseEstimatedCounts.js";
 import { openAnalysisDb } from "../db/sqlite.js";
 import { getDictionaryDefinitions } from "../lexicon/dictionaryDefinitions.js";
 import { registerCorpusSenseOccurrenceReprocessRoute } from "./registerCorpusSenseOccurrenceReprocessRoute.js";
@@ -17,7 +20,10 @@ export function createInternalUiApp() {
   });
 
   app.get("/api/corpus-sense-estimated-counts", (_req, res) => {
-    res.json({ rows: listCorpusSenseEstimatedCounts(db) });
+    res.json({
+      rows: listCorpusSenseEstimatedCounts(db),
+      unanalyzedHeadwords: listUnanalyzedWordCounts(db),
+    });
   });
 
   app.get(

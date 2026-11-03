@@ -18,11 +18,13 @@ export type CorpusSenseEstimatedCountRow = {
   dictionaryDefinitionId: number | null;
   estimatedCount: number;
   sampleCount: number;
+  unanalyzed?: boolean;
   definition: DictionaryDefinitionDisplay | null;
 };
 
 export type CorpusSenseEstimatedCountsResponse = {
   rows: CorpusSenseEstimatedCountRow[];
+  unanalyzedHeadwords: { headword: string; count: number }[];
 };
 
 export type CorpusSenseAnalyzedOccurrence = {

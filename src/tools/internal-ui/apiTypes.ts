@@ -3,4 +3,5 @@ export type { CorpusSenseEstimatedCountDetail } from "../db/getCorpusSenseEstima
 
 export type CorpusSenseEstimatedCountsResponse = {
   rows: import("../db/listCorpusSenseEstimatedCounts.js").CorpusSenseEstimatedCountRow[];
+  unanalyzedHeadwords: { headword: string; count: number }[];
 };

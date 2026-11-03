@@ -8,6 +8,7 @@ export type CorpusSenseEstimatedCountRow = {
   dictionaryDefinitionId: number | null;
   estimatedCount: number;
   sampleCount: number;
+  unanalyzed?: boolean;
   definition: {
     word: string;
     partOfSpeech: string;
@@ -91,4 +92,19 @@ export function listCorpusSenseEstimatedCounts(db: Database.Database) {
     sampleCount: row.sample_count,
     definition: rowToDefinition(row),
   })) satisfies CorpusSenseEstimatedCountRow[];
+}
+
+export function listUnanalyzedWordCounts(db: Database.Database) {
+  return db
+    .prepare(
+      `
+    SELECT word AS headword, count
+    FROM word_counts
+    WHERE NOT EXISTS (
+      SELECT 1 FROM corpus_sense_picks p WHERE p.headword = word_counts.word
+    )
+    ORDER BY count DESC, word ASC
+  `,
+    )
+    .all() as { headword: string; count: number }[];
 }

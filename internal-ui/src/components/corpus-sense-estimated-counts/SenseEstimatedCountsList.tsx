@@ -10,6 +10,10 @@ type Props = {
 };
 
 export function SenseEstimatedCountsList({ rows, senseCountByHeadword }: Props) {
+  const firstZeroSampleIndex = rows.findIndex((row) => row.sampleCount === 0);
+  const lastBeforeZeroSamplesIndex =
+    firstZeroSampleIndex > 0 ? firstZeroSampleIndex - 1 : undefined;
+
   return (
     <div className="rounded border border-stone-200 bg-white text-xs">
       <div
@@ -24,11 +28,24 @@ export function SenseEstimatedCountsList({ rows, senseCountByHeadword }: Props) 
         <span className="border-l border-stone-200 pl-2">Dictionary examples</span>
       </div>
       <ul className="divide-y divide-stone-100 px-2">
-        {rows.map((row) => (
-          <li key={`${row.rank}-${row.headword}-${row.dictionaryDefinitionId}`} className="-mx-2 px-2">
+        {rows.map((row, index) => (
+          <li
+            key={
+              row.unanalyzed
+                ? `unanalyzed-${row.headword}`
+                : `${row.rank}-${row.headword}-${row.dictionaryDefinitionId}`
+            }
+            className={
+              index === lastBeforeZeroSamplesIndex
+                ? "-mx-2 border-b-2 border-amber-400 bg-amber-50/80 px-2"
+                : "-mx-2 px-2"
+            }
+          >
             <SenseEstimatedCountRow
               row={row}
-              senseCount={senseCountByHeadword.get(row.headword) ?? 0}
+              senseCount={
+                row.unanalyzed ? null : (senseCountByHeadword.get(row.headword) ?? 0)
+              }
             />
           </li>
         ))}
