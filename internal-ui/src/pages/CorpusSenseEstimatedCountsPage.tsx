@@ -15,6 +15,17 @@ export function CorpusSenseEstimatedCountsPage() {
     return rows.filter((row) => row.sampleCount !== 1);
   }, [rows, hideSingleSampleRows]);
 
+  const senseCountByHeadword = useMemo(() => {
+    if (!rows) return undefined;
+    const map = new Map<string, number>();
+    for (const row of rows) {
+      if (row.dictionaryDefinitionId == null) continue;
+      if (hideSingleSampleRows && row.sampleCount === 1) continue;
+      map.set(row.headword, (map.get(row.headword) ?? 0) + 1);
+    }
+    return map;
+  }, [rows, hideSingleSampleRows]);
+
   useEffect(() => {
     let cancelled = false;
     fetchCorpusSenseEstimatedCounts()
@@ -54,7 +65,7 @@ export function CorpusSenseEstimatedCountsPage() {
         </p>
       ) : rows === undefined ? (
         <p className="text-sm text-stone-500">Loading…</p>
-      ) : visibleRows ? (
+      ) : visibleRows && senseCountByHeadword ? (
         <>
           <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500">
             <p>
@@ -73,7 +84,10 @@ export function CorpusSenseEstimatedCountsPage() {
               Hide rows with only 1 sample
             </label>
           </div>
-          <SenseEstimatedCountsList rows={visibleRows} />
+          <SenseEstimatedCountsList
+            rows={visibleRows}
+            senseCountByHeadword={senseCountByHeadword}
+          />
         </>
       ) : null}
     </div>

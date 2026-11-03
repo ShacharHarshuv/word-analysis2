@@ -8,14 +8,15 @@ import { DictionaryDefinitionBlock } from "./DictionaryDefinitionBlock.js";
 
 type Props = {
   row: CorpusSenseEstimatedCountRow;
+  senseCount: number;
 };
 
 const rowGridClass =
-  "grid grid-cols-[2.25rem_minmax(5rem,9rem)_3rem_2.75rem_2rem_minmax(0,1fr)_minmax(0,1.15fr)] items-baseline gap-x-2 py-1 text-xs leading-snug";
+  "grid grid-cols-[2.25rem_minmax(5rem,9rem)_2.25rem_3rem_2.75rem_minmax(0,1fr)_minmax(0,1.15fr)] items-baseline gap-x-2 py-1 text-xs leading-snug";
 
 export const senseEstimatedCountRowGridClass = rowGridClass;
 
-export function SenseEstimatedCountRow({ row }: Props) {
+export function SenseEstimatedCountRow({ row, senseCount }: Props) {
   return (
     <Link
       to={corpusSenseEstimatedCountDetailPath(row.headword, row.dictionaryDefinitionId)}
@@ -25,18 +26,14 @@ export function SenseEstimatedCountRow({ row }: Props) {
       <span className="truncate font-medium text-stone-900">
         {formatDictionaryDisplayWord(row.headword, row.definition)}
       </span>
+      <span className="text-right tabular-nums font-mono text-stone-700">
+        {senseCount.toLocaleString()}
+      </span>
       <span className="text-right tabular-nums font-mono text-stone-800">
         {row.estimatedCount.toLocaleString()}
       </span>
       <span className="text-right tabular-nums font-mono text-stone-600">
         {row.sampleCount.toLocaleString()}
-      </span>
-      <span className="text-right font-mono text-stone-400">
-        {row.dictionaryDefinitionId == null ? (
-          <span className="text-amber-700">∅</span>
-        ) : (
-          row.dictionaryDefinitionId
-        )}
       </span>
       <span className="min-w-0 truncate">
         {row.definition ? (

@@ -6,9 +6,10 @@ import {
 
 type Props = {
   rows: CorpusSenseEstimatedCountRow[];
+  senseCountByHeadword: Map<string, number>;
 };
 
-export function SenseEstimatedCountsList({ rows }: Props) {
+export function SenseEstimatedCountsList({ rows, senseCountByHeadword }: Props) {
   return (
     <div className="rounded border border-stone-200 bg-white text-xs">
       <div
@@ -16,16 +17,19 @@ export function SenseEstimatedCountsList({ rows }: Props) {
       >
         <span>#</span>
         <span>Word</span>
+        <span className="text-right">Senses</span>
         <span className="text-right">Est.</span>
         <span className="text-right">Smp.</span>
-        <span className="text-right">Id</span>
         <span>Sense</span>
         <span className="border-l border-stone-200 pl-2">Dictionary examples</span>
       </div>
       <ul className="divide-y divide-stone-100 px-2">
         {rows.map((row) => (
           <li key={`${row.rank}-${row.headword}-${row.dictionaryDefinitionId}`} className="-mx-2 px-2">
-            <SenseEstimatedCountRow row={row} />
+            <SenseEstimatedCountRow
+              row={row}
+              senseCount={senseCountByHeadword.get(row.headword) ?? 0}
+            />
           </li>
         ))}
       </ul>
