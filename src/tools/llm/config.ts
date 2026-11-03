@@ -8,7 +8,7 @@ export type LlmProvider = "openai" | "anthropic";
 
 const defaultModels: Record<LlmProvider, string> = {
   openai: "gpt-4o-mini",
-  anthropic: "claude-sonnet-4-20250514",
+  anthropic: "claude-sonnet-4-6",
 };
 
 function parseProvider(raw: string | undefined): LlmProvider {

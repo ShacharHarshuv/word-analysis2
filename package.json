@@ -25,7 +25,8 @@
     "sandbox:jev": "tsx src/tools/typesafe/jev.sandbox.ts",
     "sandbox:typesafeSmoke": "tsx src/tools/typesafe/typesafeSmoke.sandbox.ts",
     "sandbox:pickDictionaryDefinition": "tsx src/tools/typesafe/pickDictionaryDefinition.sandbox.ts",
-    "sandbox:processCorpusSensePicks": "tsx src/tools/lexicon/processCorpusSensePicks.sandbox.ts"
+    "sandbox:processCorpusSensePicks": "tsx src/tools/lexicon/processCorpusSensePicks.sandbox.ts",
+    "sandbox:dictionarySenseExamples": "tsx src/tools/lexicon/dictionarySenseExamples.sandbox.ts"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.8",
