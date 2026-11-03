@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { fetchCorpusSenseEstimatedCountDetail, reprocessAllCorpusSenseOccurrences, reprocessCorpusSenseOccurrence } from "../api/client.js";
 import type { CorpusSenseEstimatedCountDetail } from "../api/types.js";
+import { LearnerExamplesBlock } from "../components/dictionary-sense-generated-examples/LearnerExamplesBlock.js";
 import { AnalyzedOccurrencesList } from "../components/corpus-sense-estimated-counts/AnalyzedOccurrencesList.js";
 import { DefinitionExamplesColumn } from "../components/corpus-sense-estimated-counts/DefinitionExamplesColumn.js";
 import { DictionaryDefinitionBlock } from "../components/corpus-sense-estimated-counts/DictionaryDefinitionBlock.js";
@@ -198,6 +199,15 @@ export function CorpusSenseEstimatedCountDetailPage() {
                   </div>
                 </div>
               </section>
+
+              {detail.learnerExamples ? (
+                <section className="mb-4 shrink-0 rounded border border-stone-200 bg-white px-3 py-2 text-xs">
+                  <h2 className="mb-2 text-[0.65rem] font-medium uppercase tracking-wide text-stone-500">
+                    Generated learner examples
+                  </h2>
+                  <LearnerExamplesBlock examples={detail.learnerExamples.examples} />
+                </section>
+              ) : null}
 
               <section className="flex min-h-0 flex-1 flex-col">
                 <div className="mb-2 flex shrink-0 items-center justify-between gap-3">

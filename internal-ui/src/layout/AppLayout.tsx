@@ -16,6 +16,9 @@ export function AppLayout() {
           Internal
         </p>
         <nav className="space-y-1">
+          <NavLink to="/dictionary-sense-generated-examples" className={navLinkClass}>
+            Generated learner examples
+          </NavLink>
           <NavLink to="/corpus-sense-estimated-counts" className={navLinkClass}>
             Sense estimated counts
           </NavLink>

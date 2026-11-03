@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { clearCorpusOccurrenceIndex } from "./corpusOccurrenceIndex.js";
 
-export const schemaVersion = 7;
+export const schemaVersion = 8;
 
 const defaultDbPath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -106,6 +106,15 @@ function migrateToV6(db: Database.Database) {
   migrateToV7(db);
 }
 
+function generatedExamplesTableExists(db: Database.Database) {
+  const row = db
+    .prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'dictionary_sense_generated_examples'",
+    )
+    .get();
+  return row !== undefined;
+}
+
 function migrateToV7(db: Database.Database) {
   if (!surfaceChoicesTableExists(db)) {
     db.exec(`
@@ -119,6 +128,26 @@ function migrateToV7(db: Database.Database) {
 
       CREATE INDEX dictionary_surface_choices_headword_idx
         ON dictionary_surface_choices (surface_headword);
+    `);
+  }
+
+  migrateToV8(db);
+}
+
+function migrateToV8(db: Database.Database) {
+  if (!generatedExamplesTableExists(db)) {
+    db.exec(`
+      CREATE TABLE dictionary_sense_generated_examples (
+        headword TEXT NOT NULL,
+        dictionary_definition_id INTEGER NOT NULL REFERENCES dictionary_definitions (id),
+        inflected TEXT NOT NULL,
+        examples_json TEXT NOT NULL,
+        generated_at TEXT NOT NULL,
+        PRIMARY KEY (headword, dictionary_definition_id)
+      );
+
+      CREATE INDEX dictionary_sense_generated_examples_generated_at_idx
+        ON dictionary_sense_generated_examples (generated_at DESC);
     `);
   }
 
@@ -198,6 +227,18 @@ function applySchema(db: Database.Database) {
 
     CREATE INDEX IF NOT EXISTS corpus_sense_estimated_counts_headword_idx
       ON corpus_sense_estimated_counts (headword);
+
+    CREATE TABLE IF NOT EXISTS dictionary_sense_generated_examples (
+      headword TEXT NOT NULL,
+      dictionary_definition_id INTEGER NOT NULL REFERENCES dictionary_definitions (id),
+      inflected TEXT NOT NULL,
+      examples_json TEXT NOT NULL,
+      generated_at TEXT NOT NULL,
+      PRIMARY KEY (headword, dictionary_definition_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS dictionary_sense_generated_examples_generated_at_idx
+      ON dictionary_sense_generated_examples (generated_at DESC);
   `);
 
   migrateToV5(db);

@@ -13,6 +13,7 @@
     "clean-corpus-occurrence-index": "tsx src/scripts/clean-corpus-occurrence-index.ts",
     "analyze-random-occurrences": "tsx src/scripts/analyze-random-occurrences.ts",
     "build-sense-estimated-counts": "tsx src/scripts/build-sense-estimated-counts.ts",
+    "build-dictionary-sense-generated-examples": "tsx src/scripts/build-dictionary-sense-generated-examples.ts",
     "dev:internal-ui": "tsx watch src/scripts/internal-ui-dev.ts",
     "typecheck:internal-ui": "tsc -p internal-ui/tsconfig.json",
     "sandbox:randomWordOccurrence": "tsx src/tools/corpus/randomWordOccurrence.sandbox.ts",

@@ -1,6 +1,7 @@
 import type {
   CorpusSenseEstimatedCountDetail,
   CorpusSenseEstimatedCountsResponse,
+  DictionarySenseGeneratedExamplesResponse,
   ReprocessAllCorpusSenseOccurrencesResponse,
 } from "./types.js";
 
@@ -38,6 +39,12 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
     throw new Error(message ?? `${response.status} ${response.statusText}`);
   }
   return JSON.parse(text) as T;
+}
+
+export function fetchDictionarySenseGeneratedExamples() {
+  return getJson<DictionarySenseGeneratedExamplesResponse>(
+    "/api/dictionary-sense-generated-examples",
+  );
 }
 
 export function fetchCorpusSenseEstimatedCounts() {

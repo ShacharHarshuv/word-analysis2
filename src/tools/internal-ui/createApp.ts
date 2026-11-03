@@ -2,6 +2,7 @@ import express from "express";
 import type { Express } from "express";
 
 import { getCorpusSenseEstimatedCountDetail } from "../db/getCorpusSenseEstimatedCountDetail.js";
+import { listDictionarySenseGeneratedExamples } from "../db/dictionarySenseGeneratedExamples.js";
 import {
   listCorpusSenseEstimatedCounts,
   listUnanalyzedWordCounts,
@@ -24,6 +25,10 @@ export function createInternalUiApp() {
       rows: listCorpusSenseEstimatedCounts(db),
       unanalyzedHeadwords: listUnanalyzedWordCounts(db),
     });
+  });
+
+  app.get("/api/dictionary-sense-generated-examples", (_req, res) => {
+    res.json({ rows: listDictionarySenseGeneratedExamples(db) });
   });
 
   app.get(

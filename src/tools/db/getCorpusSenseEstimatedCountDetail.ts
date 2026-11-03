@@ -2,6 +2,8 @@ import type Database from "better-sqlite3";
 
 import { readLookupDefinitionsBatch } from "./dictionaryDefinitions.js";
 import type { DictionaryExample } from "../lexicon/dictionaryDefinitions.js";
+import { readDictionarySenseGeneratedExamples } from "./dictionarySenseGeneratedExamples.js";
+import type { DictionarySenseExample } from "../lexicon/dictionarySenseExamples.js";
 
 export type DictionaryDefinitionDisplay = {
   word: string;
@@ -26,12 +28,19 @@ export type DictionarySenseSummary = {
   sampleCount: number | null;
 };
 
+export type StoredLearnerExamples = {
+  inflected: string;
+  generatedAt: string;
+  examples: DictionarySenseExample[];
+};
+
 export type CorpusSenseEstimatedCountDetail = {
   headword: string;
   dictionaryDefinitionId: number | null;
   estimatedCount: number;
   sampleCount: number;
   definition: DictionaryDefinitionDisplay | null;
+  learnerExamples: StoredLearnerExamples | null;
   occurrences: CorpusSenseAnalyzedOccurrence[];
   dictionarySenses: DictionarySenseSummary[];
   nullSenseEstimatedCount: number | null;
@@ -276,6 +285,15 @@ export function getCorpusSenseEstimatedCountDetail(
       : (definitionFromLookup?.inflectionNote ??
         inflectionNotes.get(dictionaryDefinitionId));
 
+  const storedLearnerExamples =
+    dictionaryDefinitionId == null
+      ? null
+      : readDictionarySenseGeneratedExamples(
+          db,
+          normalized,
+          dictionaryDefinitionId,
+        );
+
   return {
     headword: normalized,
     dictionaryDefinitionId,
@@ -286,6 +304,13 @@ export function getCorpusSenseEstimatedCountDetail(
       : definitionFromLookup
         ? lookupDefinitionDisplay(definitionFromLookup)
         : null,
+    learnerExamples: storedLearnerExamples
+      ? {
+          inflected: storedLearnerExamples.inflected,
+          generatedAt: storedLearnerExamples.generatedAt,
+          examples: storedLearnerExamples.examples,
+        }
+      : null,
     occurrences: occurrenceRows.map((row) => ({
       spanishMarked: row.spanish_marked,
       english: row.english,

@@ -41,12 +41,40 @@ export type DictionarySenseSummary = {
   sampleCount: number | null;
 };
 
+export type LearnerSenseExample = {
+  spanish: string;
+  english: string;
+  literal_translation: string | null;
+};
+
+export type StoredLearnerExamples = {
+  inflected: string;
+  generatedAt: string;
+  examples: LearnerSenseExample[];
+};
+
+export type DictionarySenseGeneratedExampleListRow = {
+  rank: number;
+  headword: string;
+  dictionaryDefinitionId: number;
+  estimatedCount: number;
+  inflected: string;
+  generatedAt: string;
+  examples: LearnerSenseExample[];
+  definition: DictionaryDefinitionDisplay;
+};
+
+export type DictionarySenseGeneratedExamplesResponse = {
+  rows: DictionarySenseGeneratedExampleListRow[];
+};
+
 export type CorpusSenseEstimatedCountDetail = {
   headword: string;
   dictionaryDefinitionId: number | null;
   estimatedCount: number;
   sampleCount: number;
   definition: DictionaryDefinitionDisplay | null;
+  learnerExamples: StoredLearnerExamples | null;
   occurrences: CorpusSenseAnalyzedOccurrence[];
   dictionarySenses: DictionarySenseSummary[];
   nullSenseEstimatedCount: number | null;
