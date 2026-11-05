@@ -70,6 +70,12 @@ Examples of correct marking:
 - Target inflected "estoy" → ES: **Estoy** cansado. EN: **I am** tired. literal_translation: null.
 - Target inflected "Tengo hambre" → ES: **Tengo hambre**. EN: **I'm hungry**. literal_translation: **I have** hunger.
 
+Marking pitfalls (verify in scratchpad — marks must match the inflected target only):
+- **te** (object "you"): ES **Te** veo. EN: I see **you**. Wrong: marking "see", "I", or the whole sentence instead of **you**.
+- **a** (personal a before people): Mark only the personal **a** before a person name — not other letters "a" inside unrelated words (e.g. not the "a" in "María" or "habla"). EN: Busco **a** María → I am looking **for** Maria — mark **for** only (the part that corresponds to personal **a**), not "looking", "Maria", or unrelated words.
+- **no** (negation): ES **No** tengo dinero. EN: I do**n't** have money (mark **n't** or **not** only). ES **No** está aquí. EN: It is **not** here. Wrong: bolding the whole English sentence.
+- **del** (de + el): ES El libro **del** niño. EN: The child**'s** book when possessive (mark **'s**), or the book **of the** boy when you keep "of the" (mark **of the**). Mark only the English counterpart of **del**, not the full sentence.
+
 literal_translation (use sparingly):
 - Default to null. Most examples need no literal line.
 - Include it only when it helps a beginner see word order or grammar that the natural English hides.
@@ -101,7 +107,7 @@ function buildResultSchema(count: number) {
     scratchpad: z
       .string()
       .describe(
-        "Plan exactly the requested number of examples; use dictionary reference examples to lock the sense; invent or reuse dictionary lines when they fit; when more than one, diversify contexts and English renderings of the same sense where natural; verify inflection, sense, natural English, english ** marks, literal_translation null unless it adds teaching value.",
+        "Plan examples; verify inflection, sense, natural English; verify ** marks match inflected target (see te/a/no/del pitfalls); literal_translation null unless it adds teaching value.",
       ),
     examples: z
       .array(exampleSchema)
