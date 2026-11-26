@@ -55,20 +55,68 @@ export function fetchCorpusSenseEstimatedCounts() {
   );
 }
 
-export function syncAndRunLexiconHeadword(headword: string) {
-  return postJson<SyncAndRunLexiconHeadwordResult>(
-    "/api/lexicon/analyze-headword",
-    { headword },
-  );
+export type LexiconPicksProgress = {
+  headword: string;
+  picks: number;
+  pickTarget: number;
+  wordsCompleted?: number;
+  wordCount?: number;
+  overallPicks?: number;
+  overallPickTarget?: number;
+};
+
+type AnalyzeHeadwordStreamEvent =
+  | ({ type: "progress" } & LexiconPicksProgress)
+  | ({ type: "done" } & SyncAndRunLexiconHeadwordResult)
+  | { type: "error"; error: string };
+
+export async function syncAndRunLexiconHeadword(
+  headword: string,
+  onProgress?: (progress: LexiconPicksProgress) => void,
+) {
+  const response = await fetch("/api/lexicon/analyze-headword", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ headword }),
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(text || `${response.status} ${response.statusText}`);
+  }
+
+  return readNdjsonStream<SyncAndRunLexiconHeadwordResult>(response, (event) => {
+    const line = event as AnalyzeHeadwordStreamEvent;
+    if (line.type === "progress") {
+      onProgress?.({
+        headword: line.headword,
+        picks: line.picks,
+        pickTarget: line.pickTarget,
+        wordsCompleted: line.wordsCompleted,
+        wordCount: line.wordCount,
+        overallPicks: line.overallPicks,
+        overallPickTarget: line.overallPickTarget,
+      });
+      return undefined;
+    }
+    if (line.type === "error") {
+      throw new Error(line.error);
+    }
+    if (line.type === "done") {
+      const { type: _type, ...detail } = line;
+      return detail;
+    }
+    return undefined;
+  });
 }
 
 type ReanalyzeAllStreamEvent =
-  | { type: "progress"; completed: number; total: number; headword: string }
+  | ({ type: "progress" } & LexiconPicksProgress)
   | ({ type: "done" } & ReanalyzeAllLexiconHeadwordsResult)
   | { type: "error"; error: string };
 
 export async function reanalyzeAllLexiconHeadwords(
-  onProgress?: (completed: number, total: number, headword: string) => void,
+  onProgress?: (progress: LexiconPicksProgress) => void,
 ) {
   const response = await fetch("/api/lexicon/reanalyze-all", {
     method: "POST",
@@ -86,7 +134,15 @@ export async function reanalyzeAllLexiconHeadwords(
     (event) => {
       const line = event as ReanalyzeAllStreamEvent;
       if (line.type === "progress") {
-        onProgress?.(line.completed, line.total, line.headword);
+        onProgress?.({
+          headword: line.headword,
+          picks: line.picks,
+          pickTarget: line.pickTarget,
+          wordsCompleted: line.wordsCompleted,
+          wordCount: line.wordCount,
+          overallPicks: line.overallPicks,
+          overallPickTarget: line.overallPickTarget,
+        });
         return undefined;
       }
       if (line.type === "error") {

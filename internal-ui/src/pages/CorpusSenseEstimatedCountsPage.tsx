@@ -4,6 +4,7 @@ import {
   fetchCorpusSenseEstimatedCounts,
   reanalyzeAllLexiconHeadwords,
   syncAndRunLexiconHeadword,
+  type LexiconPicksProgress,
 } from "../api/client.js";
 import type { CorpusSenseEstimatedCountRow } from "../api/types.js";
 import { SenseEstimatedCountsList } from "../components/corpus-sense-estimated-counts/SenseEstimatedCountsList.js";
@@ -58,9 +59,8 @@ export function CorpusSenseEstimatedCountsPage() {
   const [error, setError] = useState<string | undefined>();
   const [hideSingleSampleRows, setHideSingleSampleRows] = useState(false);
   const [runningHeadword, setRunningHeadword] = useState<string | null>(null);
-  const [reanalyzeAllProgress, setReanalyzeAllProgress] = useState<
-    { completed: number; total: number; headword: string } | undefined
-  >();
+  const [picksProgress, setPicksProgress] = useState<LexiconPicksProgress | undefined>();
+  const [reanalyzeAllActive, setReanalyzeAllActive] = useState(false);
 
   async function reloadCounts() {
     const data = await fetchCorpusSenseEstimatedCounts();
@@ -70,30 +70,36 @@ export function CorpusSenseEstimatedCountsPage() {
 
   async function handleReanalyzeAll() {
     setError(undefined);
-    setReanalyzeAllProgress({ completed: 0, total: 0, headword: "…" });
+    setReanalyzeAllActive(true);
+    setPicksProgress({ headword: "…", picks: 0, pickTarget: 1 });
     try {
-      await reanalyzeAllLexiconHeadwords((completed, total, headword) => {
-        setReanalyzeAllProgress({ completed, total, headword });
+      await reanalyzeAllLexiconHeadwords((progress) => {
+        setPicksProgress(progress);
       });
       await reloadCounts();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setReanalyzeAllProgress(undefined);
+      setReanalyzeAllActive(false);
+      setPicksProgress(undefined);
     }
   }
 
   async function handleRunHeadword(headword: string) {
-    if (reanalyzeAllProgress) return;
+    if (reanalyzeAllActive) return;
     setError(undefined);
     setRunningHeadword(headword);
+    setPicksProgress({ headword, picks: 0, pickTarget: 1 });
     try {
-      await syncAndRunLexiconHeadword(headword);
+      await syncAndRunLexiconHeadword(headword, (progress) => {
+        setPicksProgress(progress);
+      });
       await reloadCounts();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setRunningHeadword(null);
+      setPicksProgress(undefined);
     }
   }
 
@@ -167,21 +173,25 @@ export function CorpusSenseEstimatedCountsPage() {
         </div>
       ) : null}
 
-      {reanalyzeAllProgress ? (
+      {picksProgress ? (
         <div className="mb-2 space-y-1">
-          <label htmlFor="reanalyze-progress" className="block text-xs text-stone-600 sr-only">
-            Reanalyze progress
+          <label htmlFor="lexicon-picks-progress" className="sr-only block text-xs text-stone-600">
+            Sample progress
           </label>
           <progress
-            id="reanalyze-progress"
+            id="lexicon-picks-progress"
             className="h-1.5 w-full overflow-hidden rounded accent-stone-700"
-            max={Math.max(reanalyzeAllProgress.total, 1)}
-            value={reanalyzeAllProgress.completed}
+            max={Math.max(
+              picksProgress.overallPickTarget ?? picksProgress.pickTarget,
+              1,
+            )}
+            value={picksProgress.overallPicks ?? picksProgress.picks}
           />
           <p className="text-xs text-stone-500">
-            Reanalyzing {reanalyzeAllProgress.completed}/{reanalyzeAllProgress.total}
-            {reanalyzeAllProgress.headword
-              ? ` — ${reanalyzeAllProgress.headword}`
+            {picksProgress.headword} — samples {picksProgress.picks}/
+            {picksProgress.pickTarget}
+            {picksProgress.wordCount != null && picksProgress.wordsCompleted != null
+              ? ` · word ${picksProgress.wordsCompleted}/${picksProgress.wordCount}`
               : null}
           </p>
         </div>
@@ -212,7 +222,7 @@ export function CorpusSenseEstimatedCountsPage() {
             </label>
             <button
               type="button"
-              disabled={Boolean(reanalyzeAllProgress) || Boolean(runningHeadword)}
+              disabled={reanalyzeAllActive || Boolean(runningHeadword)}
               onClick={() => void handleReanalyzeAll()}
               className="rounded border border-stone-300 bg-white px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-stone-800 hover:bg-stone-50 disabled:opacity-50"
             >
@@ -223,7 +233,7 @@ export function CorpusSenseEstimatedCountsPage() {
             rows={visibleRows}
             senseCountByHeadword={senseCountByHeadword}
             runningHeadword={runningHeadword}
-            runsDisabled={reanalyzeAllProgress !== undefined}
+            runsDisabled={reanalyzeAllActive}
             onRunHeadword={handleRunHeadword}
           />
         </>

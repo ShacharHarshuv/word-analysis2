@@ -16,8 +16,8 @@ export function registerReanalyzeAllLexiconRoute(
     };
 
     try {
-      const result = await reanalyzeAllLexiconHeadwords(db, (completed, total, headword) => {
-        writeLine({ type: "progress", completed, total, headword });
+      const result = await reanalyzeAllLexiconHeadwords(db, (progress) => {
+        writeLine({ type: "progress", ...progress });
       });
       writeLine({ type: "done", ...result });
       res.end();

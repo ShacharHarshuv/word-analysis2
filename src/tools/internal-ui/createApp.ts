@@ -35,13 +35,31 @@ export function createInternalUiApp() {
       res.status(400).json({ error: "headword required" });
       return;
     }
+
+    res.setHeader("Content-Type", "application/x-ndjson");
+    res.setHeader("Cache-Control", "no-cache");
+
+    const writeLine = (payload: unknown) => {
+      res.write(`${JSON.stringify(payload)}\n`);
+    };
+
     try {
-      const result = await syncAndRunLexiconHeadword(db, headword.trim());
-      res.json(result);
+      const result = await syncAndRunLexiconHeadword(db, headword.trim(), (picks, pickTarget) => {
+        writeLine({
+          type: "progress",
+          headword: headword.trim().toLowerCase(),
+          picks,
+          pickTarget,
+        });
+      });
+      writeLine({ type: "done", ...result });
+      res.end();
     } catch (err) {
-      res.status(400).json({
+      writeLine({
+        type: "error",
         error: err instanceof Error ? err.message : String(err),
       });
+      res.end();
     }
   });
 

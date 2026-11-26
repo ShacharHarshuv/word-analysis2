@@ -15,6 +15,7 @@ type PickKeyRow = {
 export async function reprocessHeadwordPicks(
   db: Database.Database,
   headword: string,
+  onProgress?: (completed: number, total: number) => void,
 ) {
   const normalized = headword.toLowerCase();
   const rows = db
@@ -26,7 +27,10 @@ export async function reprocessHeadwordPicks(
 
   const meta = await getCorpusIndex();
   let reprocessed = 0;
+  const total = rows.length;
+  onProgress?.(0, total);
 
+  let attempted = 0;
   for (const row of rows) {
     db.prepare(
       `DELETE FROM corpus_sense_picks
@@ -55,6 +59,8 @@ export async function reprocessHeadwordPicks(
     if (result) {
       reprocessed += 1;
     }
+    attempted += 1;
+    onProgress?.(attempted, total);
   }
 
   rebuildCorpusSenseEstimatedCountsForHeadword(db, normalized);
