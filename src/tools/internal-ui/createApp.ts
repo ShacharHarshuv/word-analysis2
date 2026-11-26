@@ -8,6 +8,7 @@ import {
   listUnanalyzedWordCounts,
 } from "../db/listCorpusSenseEstimatedCounts.js";
 import { openAnalysisDb } from "../db/sqlite.js";
+import { syncAndRunLexiconHeadword } from "../lexicon/analyzeLexiconHeadword.js";
 import { getDictionaryDefinitions } from "../lexicon/dictionaryDefinitions.js";
 import { registerCorpusSenseOccurrenceReprocessRoute } from "./registerCorpusSenseOccurrenceReprocessRoute.js";
 
@@ -25,6 +26,22 @@ export function createInternalUiApp() {
       rows: listCorpusSenseEstimatedCounts(db),
       unanalyzedHeadwords: listUnanalyzedWordCounts(db),
     });
+  });
+
+  app.post("/api/lexicon/analyze-headword", async (req, res) => {
+    const headword = req.body?.headword;
+    if (typeof headword !== "string" || !headword.trim()) {
+      res.status(400).json({ error: "headword required" });
+      return;
+    }
+    try {
+      const result = await syncAndRunLexiconHeadword(db, headword.trim());
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   });
 
   app.get("/api/dictionary-sense-generated-examples", (_req, res) => {

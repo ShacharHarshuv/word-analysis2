@@ -22,11 +22,19 @@ export async function loadLearnerLexiconFromFile(path = defaultLearnerLexiconPat
   return parseLearnerLexiconYaml(content);
 }
 
+export type SyncLearnerLexiconOptions = {
+  /** Default: all single-word yaml entries. Pass `[]` to keep existing picks. */
+  clearPicksForHeadwords?: readonly string[];
+};
+
 export function syncLearnerLexicon(
   db: Database.Database,
   lexicon: LearnerLexicon,
+  options?: SyncLearnerLexiconOptions,
 ) {
-  const corpusHeadwords = [...learnerLexiconCorpusHeadwords(lexicon)];
+  const corpusHeadwords =
+    options?.clearPicksForHeadwords ??
+    [...learnerLexiconCorpusHeadwords(lexicon)];
 
   const sync = db.transaction(() => {
     if (corpusHeadwords.length > 0) {
@@ -56,9 +64,10 @@ export function syncLearnerLexicon(
 export async function syncLearnerLexiconFromFile(
   db: Database.Database,
   path = defaultLearnerLexiconPath,
+  options?: SyncLearnerLexiconOptions,
 ) {
   const lexicon = await loadLearnerLexiconFromFile(path);
-  syncLearnerLexicon(db, lexicon);
+  syncLearnerLexicon(db, lexicon, options);
   return lexicon;
 }
 

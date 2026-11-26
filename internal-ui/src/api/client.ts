@@ -3,6 +3,7 @@ import type {
   CorpusSenseEstimatedCountsResponse,
   DictionarySenseGeneratedExamplesResponse,
   ReprocessAllCorpusSenseOccurrencesResponse,
+  SyncAndRunLexiconHeadwordResult,
 } from "./types.js";
 
 async function getJson<T>(path: string): Promise<T> {
@@ -50,6 +51,13 @@ export function fetchDictionarySenseGeneratedExamples() {
 export function fetchCorpusSenseEstimatedCounts() {
   return getJson<CorpusSenseEstimatedCountsResponse>(
     "/api/corpus-sense-estimated-counts",
+  );
+}
+
+export function syncAndRunLexiconHeadword(headword: string) {
+  return postJson<SyncAndRunLexiconHeadwordResult>(
+    "/api/lexicon/analyze-headword",
+    { headword },
   );
 }
 

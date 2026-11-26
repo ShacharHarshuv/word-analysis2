@@ -27,6 +27,21 @@ export type CorpusSenseEstimatedCountsResponse = {
   unanalyzedHeadwords: { headword: string; count: number }[];
 };
 
+export type SyncAndRunLexiconHeadwordResult =
+  | {
+      headword: string;
+      synced: true;
+      analyzed: false;
+    }
+  | {
+      headword: string;
+      synced: true;
+      analyzed: true;
+      totalPicks: number;
+      newPicks: number;
+      sampleTarget: number;
+    };
+
 export type CorpusSenseAnalyzedOccurrence = {
   spanishMarked: string;
   english: string;

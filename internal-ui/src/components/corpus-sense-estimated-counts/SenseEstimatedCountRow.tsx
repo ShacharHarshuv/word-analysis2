@@ -9,18 +9,22 @@ import { DictionaryDefinitionBlock } from "./DictionaryDefinitionBlock.js";
 type Props = {
   row: CorpusSenseEstimatedCountRow;
   senseCount: number | null;
+  running: boolean;
+  onRun: () => void;
 };
 
 const rowGridClass =
-  "grid grid-cols-[2.25rem_minmax(5rem,9rem)_2.25rem_3rem_2.75rem_minmax(0,1fr)_minmax(0,1.15fr)] items-baseline gap-x-2 py-1 text-xs leading-snug";
+  "grid grid-cols-[2.25rem_minmax(5rem,9rem)_2.25rem_3rem_2.75rem_minmax(0,1fr)_minmax(0,1.15fr)_3.25rem] items-baseline gap-x-2 py-1 text-xs leading-snug";
 
 export const senseEstimatedCountRowGridClass = rowGridClass;
 
-function SenseEstimatedCountRowContent({
+export function SenseEstimatedCountRow({
   row,
   senseCount,
+  running,
+  onRun,
 }: Props) {
-  return (
+  const main = (
     <>
       <span className="tabular-nums font-mono text-stone-400">{row.rank}</span>
       <span className="truncate font-medium text-stone-900">
@@ -51,23 +55,32 @@ function SenseEstimatedCountRowContent({
       </span>
     </>
   );
-}
-
-export function SenseEstimatedCountRow({ row, senseCount }: Props) {
-  if (row.unanalyzed) {
-    return (
-      <div className={`${rowGridClass} text-stone-700`}>
-        <SenseEstimatedCountRowContent row={row} senseCount={senseCount} />
-      </div>
-    );
-  }
 
   return (
-    <Link
-      to={corpusSenseEstimatedCountDetailPath(row.headword, row.dictionaryDefinitionId)}
-      className={`${rowGridClass} block text-inherit no-underline transition-colors hover:bg-stone-50`}
+    <div
+      className={`${rowGridClass} text-stone-700 transition-colors hover:bg-stone-50`}
     >
-      <SenseEstimatedCountRowContent row={row} senseCount={senseCount} />
-    </Link>
+      {row.unanalyzed ? (
+        <div className="contents">{main}</div>
+      ) : (
+        <Link
+          to={corpusSenseEstimatedCountDetailPath(
+            row.headword,
+            row.dictionaryDefinitionId,
+          )}
+          className="contents text-inherit no-underline"
+        >
+          {main}
+        </Link>
+      )}
+      <button
+        type="button"
+        disabled={running}
+        onClick={onRun}
+        className="rounded border border-stone-300 bg-white px-1 py-0.5 text-[10px] font-medium uppercase tracking-wide text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+      >
+        {running ? "…" : "Run"}
+      </button>
+    </div>
   );
 }

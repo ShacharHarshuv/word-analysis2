@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { fetchCorpusSenseEstimatedCounts } from "../api/client.js";
+import {
+  fetchCorpusSenseEstimatedCounts,
+  syncAndRunLexiconHeadword,
+} from "../api/client.js";
 import type { CorpusSenseEstimatedCountRow } from "../api/types.js";
 import { SenseEstimatedCountsList } from "../components/corpus-sense-estimated-counts/SenseEstimatedCountsList.js";
 
@@ -53,6 +56,26 @@ export function CorpusSenseEstimatedCountsPage() {
   >();
   const [error, setError] = useState<string | undefined>();
   const [hideSingleSampleRows, setHideSingleSampleRows] = useState(false);
+  const [runningHeadword, setRunningHeadword] = useState<string | null>(null);
+
+  async function reloadCounts() {
+    const data = await fetchCorpusSenseEstimatedCounts();
+    setRows(data.rows);
+    setUnanalyzedHeadwords(data.unanalyzedHeadwords);
+  }
+
+  async function handleRunHeadword(headword: string) {
+    setError(undefined);
+    setRunningHeadword(headword);
+    try {
+      await syncAndRunLexiconHeadword(headword);
+      await reloadCounts();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRunningHeadword(null);
+    }
+  }
 
   const visibleRows = useMemo(() => {
     if (!rows || !unanalyzedHeadwords) return undefined;
@@ -109,10 +132,22 @@ export function CorpusSenseEstimatedCountsPage() {
       </header>
 
       {error ? (
-        <p className="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
-        </p>
-      ) : rows === undefined || unanalyzedHeadwords === undefined ? (
+        <div
+          role="alert"
+          className="mb-2 flex items-start justify-between gap-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900"
+        >
+          <p className="min-w-0 leading-snug">{error}</p>
+          <button
+            type="button"
+            onClick={() => setError(undefined)}
+            className="shrink-0 rounded px-1.5 py-0.5 text-xs font-medium text-red-800 hover:bg-red-100"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
+      {rows === undefined || unanalyzedHeadwords === undefined ? (
         <p className="text-sm text-stone-500">Loading…</p>
       ) : visibleRows && senseCountByHeadword ? (
         <>
@@ -139,6 +174,8 @@ export function CorpusSenseEstimatedCountsPage() {
           <SenseEstimatedCountsList
             rows={visibleRows}
             senseCountByHeadword={senseCountByHeadword}
+            runningHeadword={runningHeadword}
+            onRunHeadword={handleRunHeadword}
           />
         </>
       ) : null}

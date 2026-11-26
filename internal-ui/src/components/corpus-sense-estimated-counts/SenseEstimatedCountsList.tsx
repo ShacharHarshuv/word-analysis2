@@ -7,9 +7,16 @@ import {
 type Props = {
   rows: CorpusSenseEstimatedCountRow[];
   senseCountByHeadword: Map<string, number>;
+  runningHeadword: string | null;
+  onRunHeadword: (headword: string) => void;
 };
 
-export function SenseEstimatedCountsList({ rows, senseCountByHeadword }: Props) {
+export function SenseEstimatedCountsList({
+  rows,
+  senseCountByHeadword,
+  runningHeadword,
+  onRunHeadword,
+}: Props) {
   const firstZeroSampleIndex = rows.findIndex((row) => row.sampleCount === 0);
   const lastBeforeZeroSamplesIndex =
     firstZeroSampleIndex > 0 ? firstZeroSampleIndex - 1 : undefined;
@@ -26,6 +33,7 @@ export function SenseEstimatedCountsList({ rows, senseCountByHeadword }: Props) 
         <span className="text-right">Smp.</span>
         <span>Sense</span>
         <span className="border-l border-stone-200 pl-2">Dictionary examples</span>
+        <span className="text-right">Run</span>
       </div>
       <ul className="divide-y divide-stone-100 px-2">
         {rows.map((row, index) => (
@@ -46,6 +54,8 @@ export function SenseEstimatedCountsList({ rows, senseCountByHeadword }: Props) 
               senseCount={
                 row.unanalyzed ? null : (senseCountByHeadword.get(row.headword) ?? 0)
               }
+              running={runningHeadword === row.headword}
+              onRun={() => onRunHeadword(row.headword)}
             />
           </li>
         ))}

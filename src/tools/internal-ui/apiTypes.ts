@@ -11,3 +11,5 @@ export type CorpusSenseEstimatedCountsResponse = {
   rows: import("../db/listCorpusSenseEstimatedCounts.js").CorpusSenseEstimatedCountRow[];
   unanalyzedHeadwords: { headword: string; count: number }[];
 };
+
+export type { SyncAndRunLexiconHeadwordResult } from "../lexicon/analyzeLexiconHeadword.js";
