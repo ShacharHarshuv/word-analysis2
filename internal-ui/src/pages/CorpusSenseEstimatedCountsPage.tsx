@@ -8,6 +8,7 @@ import {
 } from "../api/client.js";
 import type { CorpusSenseEstimatedCountRow } from "../api/types.js";
 import { SenseEstimatedCountsList } from "../components/corpus-sense-estimated-counts/SenseEstimatedCountsList.js";
+import { exportCorpusSenseEstimatedCountsXlsx } from "../lib/exportCorpusSenseEstimatedCountsXlsx.js";
 
 function mergeVisibleCorpusSenseEstimatedCounts(
   rows: CorpusSenseEstimatedCountRow[],
@@ -227,6 +228,15 @@ export function CorpusSenseEstimatedCountsPage() {
               className="rounded border border-stone-300 bg-white px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-stone-800 hover:bg-stone-50 disabled:opacity-50"
             >
               Reanalyze all
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                exportCorpusSenseEstimatedCountsXlsx(visibleRows, senseCountByHeadword)
+              }
+              className="rounded border border-stone-300 bg-white px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-stone-800 hover:bg-stone-50"
+            >
+              Export Excel
             </button>
           </div>
           <SenseEstimatedCountsList

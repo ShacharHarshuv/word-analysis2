@@ -1,0 +1,26 @@
+import * as XLSX from "xlsx";
+
+import type { CorpusSenseEstimatedCountRow } from "../api/types.js";
+import { formatDictionaryDisplayWord } from "./formatDictionaryDisplayWord.js";
+
+export function exportCorpusSenseEstimatedCountsXlsx(
+  rows: CorpusSenseEstimatedCountRow[],
+  senseCountByHeadword: Map<string, number>,
+) {
+  const sheetRows = rows.map((row) => ({
+    Rank: row.rank,
+    Word: formatDictionaryDisplayWord(row.headword, row.definition),
+    Headword: row.headword,
+    Sense: row.definition?.meaning ?? "",
+    "Sense ID": row.dictionaryDefinitionId ?? "",
+    Estimated: row.estimatedCount,
+    Samples: row.sampleCount,
+    Senses: senseCountByHeadword.get(row.headword) ?? "",
+  }));
+
+  const worksheet = XLSX.utils.json_to_sheet(sheetRows);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Counts");
+  const stamp = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(workbook, `corpus-sense-estimated-counts-${stamp}.xlsx`);
+}
