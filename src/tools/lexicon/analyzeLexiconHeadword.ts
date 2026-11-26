@@ -26,6 +26,34 @@ export type SyncAndRunLexiconHeadwordResult =
       sampleTarget: number;
     };
 
+export async function sampleLexiconHeadwordPicks(
+  db: Database.Database,
+  headword: string,
+) {
+  const normalized = headword.toLowerCase();
+  let picks = countCorpusSensePicks(db, normalized);
+  let newPicks = 0;
+  const maxAttempts = sampleTarget * maxDrawAttemptsPerSample;
+  let drawAttempts = 0;
+
+  while (picks < sampleTarget && drawAttempts < maxAttempts) {
+    drawAttempts += 1;
+    const before = picks;
+    const hit = await drawRandomWordOccurrence(db, normalized);
+    await processCorpusSensePicks({
+      headword: normalized,
+      english: hit.english,
+      spanish: hit.spanish,
+      corpus: hit.corpus,
+      occInLine: hit.occInLine,
+    });
+    picks = countCorpusSensePicks(db, normalized);
+    newPicks += Math.max(0, picks - before);
+  }
+
+  return { totalPicks: picks, newPicks, sampleTarget };
+}
+
 export async function syncAndRunLexiconHeadword(
   db: Database.Database,
   headword: string,
@@ -56,26 +84,12 @@ export async function syncAndRunLexiconHeadword(
   }
 
   db.prepare("DELETE FROM corpus_sense_picks WHERE headword = ?").run(normalized);
+  db.prepare(
+    "DELETE FROM corpus_sense_estimated_counts WHERE headword = ?",
+  ).run(normalized);
 
-  let picks = 0;
-  let newPicks = 0;
-  const maxAttempts = sampleTarget * maxDrawAttemptsPerSample;
-  let drawAttempts = 0;
-
-  while (picks < sampleTarget && drawAttempts < maxAttempts) {
-    drawAttempts += 1;
-    const before = picks;
-    const hit = await drawRandomWordOccurrence(db, normalized);
-    await processCorpusSensePicks({
-      headword: normalized,
-      english: hit.english,
-      spanish: hit.spanish,
-      corpus: hit.corpus,
-      occInLine: hit.occInLine,
-    });
-    picks = countCorpusSensePicks(db, normalized);
-    newPicks += Math.max(0, picks - before);
-  }
+  const { totalPicks, newPicks, sampleTarget: target } =
+    await sampleLexiconHeadwordPicks(db, normalized);
 
   rebuildCorpusSenseEstimatedCountsForHeadword(db, normalized);
 
@@ -83,8 +97,8 @@ export async function syncAndRunLexiconHeadword(
     headword: normalized,
     synced: true,
     analyzed: true,
-    totalPicks: picks,
+    totalPicks,
     newPicks,
-    sampleTarget,
+    sampleTarget: target,
   } satisfies SyncAndRunLexiconHeadwordResult;
 }

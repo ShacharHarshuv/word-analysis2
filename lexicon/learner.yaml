@@ -1,4 +1,5 @@
-# Sense order = stable id (0, 1, 2, …).
+# yaml-language-server: $schema=./learner.schema.json
+# Sense order = stable id (0, 1, 2, …). One gloss may be a string instead of a one-item list.
 
 no:
   - no (answer)
@@ -26,6 +27,66 @@ antes de:
 acabar de:
   - just (recently finished)
 
-que:
-  - that
+es:
+  - is
+  - it is
+  - (he/she) is
+está:
+  - is
+  - it is
+  - (he/she) is
+
+y: and
+
+en: in
+
+lo:
+  - it (masculine, direct object)
+  - him (direct object)
+  - you (formal, direct object)
+  - stuff
   - what
+  - the thing
+
+un:
+  - a/an (masculine)
+  - one (before a masculine noun)
+
+una:
+  - a/an (feminine)
+  - one (feminine)
+
+te:
+  - you (direct object)
+  - yourself
+
+se:
+  - himself/herself
+
+por: for
+
+qué:
+  - what
+  - how (exclamation)
+  - which
+
+me:
+  - me (direct object)
+  - myself
+
+que:
+  - that (clause)
+  - than (comparison)
+  - to (comparison)
+  - who (clause)
+  - which (clause)
+
+los: the (plural, masculine)
+
+con: with
+
+para: for
+
+sí: yes
+
+mi: my

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import {
   fetchCorpusSenseEstimatedCounts,
+  reanalyzeAllLexiconHeadwords,
   syncAndRunLexiconHeadword,
 } from "../api/client.js";
 import type { CorpusSenseEstimatedCountRow } from "../api/types.js";
@@ -57,6 +58,9 @@ export function CorpusSenseEstimatedCountsPage() {
   const [error, setError] = useState<string | undefined>();
   const [hideSingleSampleRows, setHideSingleSampleRows] = useState(false);
   const [runningHeadword, setRunningHeadword] = useState<string | null>(null);
+  const [reanalyzeAllProgress, setReanalyzeAllProgress] = useState<
+    { completed: number; total: number; headword: string } | undefined
+  >();
 
   async function reloadCounts() {
     const data = await fetchCorpusSenseEstimatedCounts();
@@ -64,7 +68,23 @@ export function CorpusSenseEstimatedCountsPage() {
     setUnanalyzedHeadwords(data.unanalyzedHeadwords);
   }
 
+  async function handleReanalyzeAll() {
+    setError(undefined);
+    setReanalyzeAllProgress({ completed: 0, total: 0, headword: "…" });
+    try {
+      await reanalyzeAllLexiconHeadwords((completed, total, headword) => {
+        setReanalyzeAllProgress({ completed, total, headword });
+      });
+      await reloadCounts();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setReanalyzeAllProgress(undefined);
+    }
+  }
+
   async function handleRunHeadword(headword: string) {
+    if (reanalyzeAllProgress) return;
     setError(undefined);
     setRunningHeadword(headword);
     try {
@@ -147,6 +167,26 @@ export function CorpusSenseEstimatedCountsPage() {
         </div>
       ) : null}
 
+      {reanalyzeAllProgress ? (
+        <div className="mb-2 space-y-1">
+          <label htmlFor="reanalyze-progress" className="block text-xs text-stone-600 sr-only">
+            Reanalyze progress
+          </label>
+          <progress
+            id="reanalyze-progress"
+            className="h-1.5 w-full overflow-hidden rounded accent-stone-700"
+            max={Math.max(reanalyzeAllProgress.total, 1)}
+            value={reanalyzeAllProgress.completed}
+          />
+          <p className="text-xs text-stone-500">
+            Reanalyzing {reanalyzeAllProgress.completed}/{reanalyzeAllProgress.total}
+            {reanalyzeAllProgress.headword
+              ? ` — ${reanalyzeAllProgress.headword}`
+              : null}
+          </p>
+        </div>
+      ) : null}
+
       {rows === undefined || unanalyzedHeadwords === undefined ? (
         <p className="text-sm text-stone-500">Loading…</p>
       ) : visibleRows && senseCountByHeadword ? (
@@ -170,11 +210,20 @@ export function CorpusSenseEstimatedCountsPage() {
               />
               Hide rows with only 1 sample
             </label>
+            <button
+              type="button"
+              disabled={Boolean(reanalyzeAllProgress) || Boolean(runningHeadword)}
+              onClick={() => void handleReanalyzeAll()}
+              className="rounded border border-stone-300 bg-white px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-stone-800 hover:bg-stone-50 disabled:opacity-50"
+            >
+              Reanalyze all
+            </button>
           </div>
           <SenseEstimatedCountsList
             rows={visibleRows}
             senseCountByHeadword={senseCountByHeadword}
             runningHeadword={runningHeadword}
+            runsDisabled={reanalyzeAllProgress !== undefined}
             onRunHeadword={handleRunHeadword}
           />
         </>

@@ -11,6 +11,7 @@ import { openAnalysisDb } from "../db/sqlite.js";
 import { syncAndRunLexiconHeadword } from "../lexicon/analyzeLexiconHeadword.js";
 import { getDictionaryDefinitions } from "../lexicon/dictionaryDefinitions.js";
 import { registerCorpusSenseOccurrenceReprocessRoute } from "./registerCorpusSenseOccurrenceReprocessRoute.js";
+import { registerReanalyzeAllLexiconRoute } from "./registerReanalyzeAllLexiconRoute.js";
 
 export function createInternalUiApp() {
   const app = express();
@@ -89,6 +90,7 @@ export function createInternalUiApp() {
   );
 
   registerCorpusSenseOccurrenceReprocessRoute(app, db);
+  registerReanalyzeAllLexiconRoute(app, db);
 
   return app;
 }

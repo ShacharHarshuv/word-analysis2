@@ -8,6 +8,7 @@ type Props = {
   rows: CorpusSenseEstimatedCountRow[];
   senseCountByHeadword: Map<string, number>;
   runningHeadword: string | null;
+  runsDisabled?: boolean;
   onRunHeadword: (headword: string) => void;
 };
 
@@ -15,6 +16,7 @@ export function SenseEstimatedCountsList({
   rows,
   senseCountByHeadword,
   runningHeadword,
+  runsDisabled,
   onRunHeadword,
 }: Props) {
   const firstZeroSampleIndex = rows.findIndex((row) => row.sampleCount === 0);
@@ -54,7 +56,7 @@ export function SenseEstimatedCountsList({
               senseCount={
                 row.unanalyzed ? null : (senseCountByHeadword.get(row.headword) ?? 0)
               }
-              running={runningHeadword === row.headword}
+              running={runsDisabled === true || runningHeadword === row.headword}
               onRun={() => onRunHeadword(row.headword)}
             />
           </li>

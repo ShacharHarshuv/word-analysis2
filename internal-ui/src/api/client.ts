@@ -3,6 +3,7 @@ import type {
   CorpusSenseEstimatedCountsResponse,
   DictionarySenseGeneratedExamplesResponse,
   ReprocessAllCorpusSenseOccurrencesResponse,
+  ReanalyzeAllLexiconHeadwordsResult,
   SyncAndRunLexiconHeadwordResult,
 } from "./types.js";
 
@@ -58,6 +59,45 @@ export function syncAndRunLexiconHeadword(headword: string) {
   return postJson<SyncAndRunLexiconHeadwordResult>(
     "/api/lexicon/analyze-headword",
     { headword },
+  );
+}
+
+type ReanalyzeAllStreamEvent =
+  | { type: "progress"; completed: number; total: number; headword: string }
+  | ({ type: "done" } & ReanalyzeAllLexiconHeadwordsResult)
+  | { type: "error"; error: string };
+
+export async function reanalyzeAllLexiconHeadwords(
+  onProgress?: (completed: number, total: number, headword: string) => void,
+) {
+  const response = await fetch("/api/lexicon/reanalyze-all", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(text || `${response.status} ${response.statusText}`);
+  }
+
+  return readNdjsonStream<ReanalyzeAllLexiconHeadwordsResult>(
+    response,
+    (event) => {
+      const line = event as ReanalyzeAllStreamEvent;
+      if (line.type === "progress") {
+        onProgress?.(line.completed, line.total, line.headword);
+        return undefined;
+      }
+      if (line.type === "error") {
+        throw new Error(line.error);
+      }
+      if (line.type === "done") {
+        const { type: _type, ...detail } = line;
+        return detail;
+      }
+      return undefined;
+    },
   );
 }
 

@@ -13,3 +13,4 @@ export type CorpusSenseEstimatedCountsResponse = {
 };
 
 export type { SyncAndRunLexiconHeadwordResult } from "../lexicon/analyzeLexiconHeadword.js";
+export type { ReanalyzeAllLexiconHeadwordsResult } from "../lexicon/reanalyzeAllLexiconHeadwords.js";

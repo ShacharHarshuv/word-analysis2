@@ -23,7 +23,7 @@ export async function loadLearnerLexiconFromFile(path = defaultLearnerLexiconPat
 }
 
 export type SyncLearnerLexiconOptions = {
-  /** Default: all single-word yaml entries. Pass `[]` to keep existing picks. */
+  /** Headwords whose corpus_sense_picks / counts are cleared before sync. Default: none. */
   clearPicksForHeadwords?: readonly string[];
 };
 
@@ -32,15 +32,16 @@ export function syncLearnerLexicon(
   lexicon: LearnerLexicon,
   options?: SyncLearnerLexiconOptions,
 ) {
-  const corpusHeadwords =
-    options?.clearPicksForHeadwords ??
-    [...learnerLexiconCorpusHeadwords(lexicon)];
+  const corpusHeadwords = options?.clearPicksForHeadwords ?? [];
 
   const sync = db.transaction(() => {
     if (corpusHeadwords.length > 0) {
+      const placeholders = corpusHeadwords.map(() => "?").join(", ");
       db.prepare(
-        `DELETE FROM corpus_sense_picks
-         WHERE headword IN (${corpusHeadwords.map(() => "?").join(", ")})`,
+        `DELETE FROM corpus_sense_picks WHERE headword IN (${placeholders})`,
+      ).run(...corpusHeadwords);
+      db.prepare(
+        `DELETE FROM corpus_sense_estimated_counts WHERE headword IN (${placeholders})`,
       ).run(...corpusHeadwords);
     }
 

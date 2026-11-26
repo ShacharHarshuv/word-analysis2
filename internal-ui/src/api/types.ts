@@ -42,6 +42,13 @@ export type SyncAndRunLexiconHeadwordResult =
       sampleTarget: number;
     };
 
+export type ReanalyzeAllLexiconHeadwordsResult = {
+  headwordCount: number;
+  sampled: number;
+  skippedNotIndexed: number;
+  pickCount: number;
+};
+
 export type CorpusSenseAnalyzedOccurrence = {
   spanishMarked: string;
   english: string;
