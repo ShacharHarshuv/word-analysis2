@@ -3,8 +3,6 @@ import { Link } from "react-router-dom";
 import type { CorpusSenseEstimatedCountRow } from "../../api/types.js";
 import { corpusSenseEstimatedCountDetailPath } from "../../lib/senseRoute.js";
 import { formatDictionaryDisplayWord } from "../../lib/formatDictionaryDisplayWord.js";
-import { DefinitionExamplesColumn } from "./DefinitionExamplesColumn.js";
-import { DictionaryDefinitionBlock } from "./DictionaryDefinitionBlock.js";
 
 type Props = {
   row: CorpusSenseEstimatedCountRow;
@@ -14,9 +12,13 @@ type Props = {
 };
 
 const rowGridClass =
-  "grid grid-cols-[2.25rem_minmax(5rem,9rem)_2.25rem_3rem_2.75rem_minmax(0,1fr)_minmax(0,1.15fr)_3.25rem] items-baseline gap-x-2 py-1 text-xs leading-snug";
+  "grid grid-cols-[2.25rem_minmax(4.5rem,7rem)_minmax(0,1fr)_3.5rem_3rem_2.5rem_3.25rem] items-baseline gap-x-2 py-1 text-xs leading-snug";
 
 export const senseEstimatedCountRowGridClass = rowGridClass;
+
+function isNullSenseRow(row: CorpusSenseEstimatedCountRow) {
+  return row.dictionaryDefinitionId == null;
+}
 
 export function SenseEstimatedCountRow({
   row,
@@ -24,14 +26,23 @@ export function SenseEstimatedCountRow({
   running,
   onRun,
 }: Props) {
+  const nullSense = isNullSenseRow(row);
+  const rowShellClass = nullSense
+    ? "bg-red-50/70 transition-colors hover:bg-red-50"
+    : "transition-colors hover:bg-stone-50";
+
   const main = (
     <>
       <span className="tabular-nums font-mono text-stone-400">{row.rank}</span>
       <span className="truncate font-medium text-stone-900">
         {formatDictionaryDisplayWord(row.headword, row.definition)}
       </span>
-      <span className="text-right tabular-nums font-mono text-stone-700">
-        {senseCount == null ? "—" : senseCount.toLocaleString()}
+      <span className="min-w-0 truncate text-stone-600">
+        {row.definition ? (
+          row.definition.meaning
+        ) : (
+          <span className="italic text-stone-500">no sense</span>
+        )}
       </span>
       <span className="text-right tabular-nums font-mono text-stone-800">
         {row.estimatedCount.toLocaleString()}
@@ -39,27 +50,14 @@ export function SenseEstimatedCountRow({
       <span className="text-right tabular-nums font-mono text-stone-600">
         {row.sampleCount.toLocaleString()}
       </span>
-      <span className="min-w-0 truncate">
-        {row.definition ? (
-          <DictionaryDefinitionBlock definition={row.definition} truncate />
-        ) : (
-          <span className="block truncate italic text-stone-400">No sense detected</span>
-        )}
-      </span>
-      <span className="min-w-0 border-l border-stone-100 pl-2">
-        {row.definition ? (
-          <DefinitionExamplesColumn examples={row.definition.examples} />
-        ) : (
-          <span className="text-stone-300">—</span>
-        )}
+      <span className="text-right tabular-nums font-mono text-stone-700">
+        {senseCount == null ? "—" : senseCount.toLocaleString()}
       </span>
     </>
   );
 
   return (
-    <div
-      className={`${rowGridClass} text-stone-700 transition-colors hover:bg-stone-50`}
-    >
+    <div className={`${rowGridClass} text-stone-700 ${rowShellClass}`}>
       {row.unanalyzed ? (
         <div className="contents">{main}</div>
       ) : (

@@ -30,11 +30,10 @@ export function SenseEstimatedCountsList({
       >
         <span>#</span>
         <span>Word</span>
-        <span className="text-right">Senses</span>
+        <span>Sense</span>
         <span className="text-right">Est.</span>
         <span className="text-right">Smp.</span>
-        <span>Sense</span>
-        <span className="border-l border-stone-200 pl-2">Dictionary examples</span>
+        <span className="text-right">Senses</span>
         <span className="text-right">Run</span>
       </div>
       <ul className="divide-y divide-stone-100 px-2">

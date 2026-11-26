@@ -10,7 +10,7 @@ function definitionSummary(definition: DictionaryDefinitionDisplay) {
   if (definition.inflectionNote) {
     parts.push(definition.inflectionNote);
   }
-  parts.push(`${definition.partOfSpeech} · ${definition.meaning}`);
+  parts.push(definition.meaning);
   if (definition.synonyms.length > 0) {
     parts.push(definition.synonyms.join(", "));
   }
@@ -28,15 +28,9 @@ export function DictionaryDefinitionBlock({ definition, truncate = false }: Prop
       title={truncate ? definitionSummary(definition) : undefined}
     >
       {definition.inflectionNote ? (
-        <>
-          <span className="block text-stone-500 not-italic">{definition.inflectionNote}</span>
-        </>
+        <span className="block text-stone-500 not-italic">{definition.inflectionNote}</span>
       ) : null}
       <span className={definition.inflectionNote ? "mt-0.5 block" : "inline"}>
-        <span className="font-medium uppercase text-stone-500">
-          {definition.partOfSpeech}
-        </span>
-        <span className="text-stone-300"> · </span>
         <span>{definition.meaning}</span>
         {definition.synonyms.length > 0 ? (
           <>

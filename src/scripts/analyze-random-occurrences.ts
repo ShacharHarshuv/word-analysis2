@@ -9,14 +9,12 @@ import { rebuildCorpusSenseEstimatedCounts } from "../tools/db/corpusSenseEstima
 import { openAnalysisDb } from "../tools/db/sqlite.js";
 import { getTopWordCountRows } from "../tools/db/wordCounts.js";
 import { processCorpusSensePicks } from "../tools/lexicon/processCorpusSensePicks.js";
+import { sampleTargetForWordCount } from "../tools/lexicon/sampleTargetForWordCount.js";
 import { syncLearnerLexiconFromFile } from "../tools/lexicon/syncLearnerLexicon.js";
 
 /** Inclusive rank in `word_counts ORDER BY count DESC` (1 = most frequent). */
 const START_INDEX = 1;
 const END_INDEX = 500;
-
-/** Target stored sense picks (one per marked occurrence) per headword. */
-const SAMPLE_PER_WORD = 10;
 
 const MAX_DRAW_ATTEMPTS_PER_SAMPLE = 50;
 
@@ -33,7 +31,7 @@ const rankedWords = getTopWordCountRows(db, END_INDEX).slice(START_INDEX - 1);
 
 console.log(
   `Analyze random occurrences — count rank ${START_INDEX}–${END_INDEX}, ` +
-    `${SAMPLE_PER_WORD} occurrence sample(s) per word (null sense when no lexicon entry)`
+    "samples = round(count/100K), clamped 10–200 (null sense when no lexicon entry)",
 );
 
 type WordJob = {
@@ -41,6 +39,7 @@ type WordJob = {
   word: string;
   wordId: number;
   corpusCount: number;
+  sampleTarget: number;
   indexed: boolean;
   initialPicks: number;
   needed: number;
@@ -48,14 +47,16 @@ type WordJob = {
 
 const jobs: WordJob[] = rankedWords.map((row, i) => {
   const rank = START_INDEX + i;
+  const sampleTarget = sampleTargetForWordCount(row.count);
   const indexed = isWordOccurrenceIndexed(db, row.word_id);
   const initialPicks = indexed ? countCorpusSensePicks(db, row.word) : 0;
-  const needed = indexed ? Math.max(0, SAMPLE_PER_WORD - initialPicks) : 0;
+  const needed = indexed ? Math.max(0, sampleTarget - initialPicks) : 0;
   return {
     rank,
     word: row.word,
     wordId: row.word_id,
     corpusCount: row.count,
+    sampleTarget,
     indexed,
     initialPicks,
     needed,
@@ -69,9 +70,9 @@ let totalSkippedWords = jobs.filter(
 ).length;
 const warnings: string[] = [];
 
-function wordProgressLabel(picks: number) {
-  const pct = Math.min(100, Math.round((100 * picks) / SAMPLE_PER_WORD));
-  return `${picks}/${SAMPLE_PER_WORD} (${pct}%)`;
+function wordProgressLabel(picks: number, sampleTarget: number) {
+  const pct = Math.min(100, Math.round((100 * picks) / sampleTarget));
+  return `${picks}/${sampleTarget} (${pct}%)`;
 }
 
 function refreshBar(
@@ -85,7 +86,7 @@ function refreshBar(
   bar.update(runPicks, {
     rank: String(job.rank),
     word: job.word,
-    wordProgress: wordProgressLabel(picks),
+    wordProgress: wordProgressLabel(picks, job.sampleTarget),
     wordIndex: String(wordIndex),
     wordCount: String(jobs.length),
     runPicks: String(runPicks),
@@ -149,7 +150,7 @@ for (let i = 0; i < jobs.length; i += 1) {
 
   refreshBar(bar, runPicks, job, wordIndex, picks, "drawing");
 
-  while (picks < SAMPLE_PER_WORD && drawAttempts < maxAttempts) {
+  while (picks < job.sampleTarget && drawAttempts < maxAttempts) {
     drawAttempts += 1;
     const before = picks;
     const hit = await drawRandomWordOccurrence(db, job.word);
@@ -172,9 +173,9 @@ for (let i = 0; i < jobs.length; i += 1) {
     refreshBar(bar, runPicks, job, wordIndex, picks, "drawing");
   }
 
-  if (picks < SAMPLE_PER_WORD) {
+  if (picks < job.sampleTarget) {
     warnings.push(
-      `#${job.rank} "${job.word}": ${picks}/${SAMPLE_PER_WORD} after ${drawAttempts} draw(s)`
+      `#${job.rank} "${job.word}": ${picks}/${job.sampleTarget} after ${drawAttempts} draw(s)`
     );
   }
 }
