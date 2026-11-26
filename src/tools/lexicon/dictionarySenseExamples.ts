@@ -60,7 +60,7 @@ Output fields (spanish, english, literal_translation):
 - Sentence text only. No parenthetical explanations, gloss notes, or commentary (e.g. do not append "(idiom — …)" to any field). Put reasoning only in scratchpad.
 
 Marking (critical):
-- Spanish: wrap **only** the inflected target you were given (the dictionary sense phrase in that inflection). Leave the rest of the sentence unmarked.
+- Spanish: wrap **only** the inflected target you were given — the full string when it is multi-word (e.g. **está bien**, **por favor**), not a single token inside it. Leave the rest of the sentence unmarked.
 - English: wrap **only** the part that translates the marked Spanish — usually a word or phrase, but sometimes a morpheme inside one English word. Use ** inside the word: La casa **de** Juan → Juan**'s** house; **más** grande → bigg**er**. Do not wrap the full English sentence. Do not omit ** on english when Spanish has a marked target.
 
 Examples of correct marking:

@@ -118,13 +118,13 @@ function answerShell(direction: "es-en" | "en-es") {
   <div class="dict-meta">{{POS}}</div>
   <div class="dict-pill">{{Definition}}</div>
   {{#Conjugation}}<div class="dict-conjugation">{{Conjugation}}</div>{{/Conjugation}}
-  <div class="dict-lemma">lemma: {{Lemma}}</div>
+  {{#Lemma}}<div class="dict-lemma">lemma: {{Lemma}}</div>{{/Lemma}}
   ${examplePickerScript(direction)}
 </div>`.trim();
 }
 
 export const spanishLearnerDeckModel = {
-  id: 1_601_000_003,
+  id: 1_601_000_004,
   name: "Spanish learner sense",
   fields: [
     "Id",

@@ -2,6 +2,11 @@ import type Database from "better-sqlite3";
 
 import { listDictionarySenseGeneratedExamples } from "../db/dictionarySenseGeneratedExamples.js";
 import type { DictionarySenseExample } from "../lexicon/dictionarySenseExamples.js";
+import {
+  lemmaForCard,
+  remarkMarkedSpanish,
+  resolveDisplayTarget,
+} from "./phraseTarget.js";
 
 export type SpanishLearnerDeckNote = {
   noteId: string;
@@ -25,8 +30,8 @@ type Acc = {
   examples: Map<string, Pick<DictionarySenseExample, "spanish" | "english">>;
 };
 
-function dedupeKey(inflected: string, dictionaryDefinitionId: number) {
-  return `${inflected.toLowerCase()}\0${dictionaryDefinitionId}`;
+function dedupeKey(displayTarget: string, dictionaryDefinitionId: number) {
+  return `${displayTarget.toLowerCase()}\0${dictionaryDefinitionId}`;
 }
 
 function exampleKey(example: Pick<DictionarySenseExample, "spanish" | "english">) {
@@ -36,11 +41,16 @@ function exampleKey(example: Pick<DictionarySenseExample, "spanish" | "english">
 function mergeExamples(
   target: Map<string, Pick<DictionarySenseExample, "spanish" | "english">>,
   examples: DictionarySenseExample[],
+  displayTarget: string,
 ) {
   for (const example of examples) {
-    const key = exampleKey(example);
+    const normalized = {
+      spanish: remarkMarkedSpanish(example.spanish, displayTarget),
+      english: example.english,
+    };
+    const key = exampleKey(normalized);
     if (!target.has(key)) {
-      target.set(key, { spanish: example.spanish, english: example.english });
+      target.set(key, normalized);
     }
   }
 }
@@ -50,17 +60,26 @@ export function buildSpanishLearnerDeckNotes(db: Database.Database) {
   const bySense = new Map<string, Acc>();
 
   for (const row of rows) {
-    const key = dedupeKey(row.inflected, row.dictionaryDefinitionId);
+    const displayTarget = resolveDisplayTarget(
+      row.headword,
+      row.definition.word,
+      row.inflected,
+    );
+    const key = dedupeKey(displayTarget, row.dictionaryDefinitionId);
     let acc = bySense.get(key);
     if (!acc) {
       acc = {
         dictionaryDefinitionId: row.dictionaryDefinitionId,
         estimatedCount: row.estimatedCount,
-        word: row.inflected,
+        word: displayTarget,
         pos: row.definition.partOfSpeech,
         definition: row.definition.meaning,
         conjugation: row.definition.inflectionNote ?? "",
-        lemma: row.definition.word,
+        lemma: lemmaForCard(
+          displayTarget,
+          row.definition.word,
+          row.definition.partOfSpeech,
+        ),
         examples: new Map(),
       };
       bySense.set(key, acc);
@@ -70,7 +89,7 @@ export function buildSpanishLearnerDeckNotes(db: Database.Database) {
         acc.conjugation = row.definition.inflectionNote;
       }
     }
-    mergeExamples(acc.examples, row.examples);
+    mergeExamples(acc.examples, row.examples, displayTarget);
   }
 
   const notes = [...bySense.values()]

@@ -6,6 +6,7 @@ import {
   storeDictionarySenseGeneratedExamples,
 } from "../db/dictionarySenseGeneratedExamples.js";
 import type { DictionaryExample } from "./dictionaryDefinitions.js";
+import { resolveDisplayTarget } from "../anki/phraseTarget.js";
 import {
   getDictionarySenseExamples,
   type DictionarySenseExamplesResult,
@@ -41,8 +42,10 @@ export async function generateAndStoreDictionarySenseExamples(
     throw new Error(`Dictionary definition ${input.dictionaryDefinitionId} not found`);
   }
 
+  const inflected = resolveDisplayTarget(headword, row.headword, headword);
+
   const result = await getDictionarySenseExamples({
-    inflected: headword,
+    inflected,
     definition: {
       word: row.headword,
       meaning: row.meaning,
@@ -55,7 +58,7 @@ export async function generateAndStoreDictionarySenseExamples(
   storeDictionarySenseGeneratedExamples(db, {
     headword,
     dictionaryDefinitionId: input.dictionaryDefinitionId,
-    inflected: headword,
+    inflected,
     examples: result.examples,
     generatedAt,
   });
