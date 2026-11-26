@@ -5,13 +5,10 @@ import { SingleBar } from "cli-progress";
 import { drawRandomWordOccurrence } from "../tools/corpus/randomWordOccurrence.js";
 import { countCorpusSensePicks } from "../tools/db/corpusSensePicks.js";
 import { isWordOccurrenceIndexed } from "../tools/db/corpusOccurrenceIndex.js";
+import { rebuildCorpusSenseEstimatedCounts } from "../tools/db/corpusSenseEstimatedCounts.js";
 import { openAnalysisDb } from "../tools/db/sqlite.js";
 import { getTopWordCountRows } from "../tools/db/wordCounts.js";
 import { processCorpusSensePicks } from "../tools/lexicon/processCorpusSensePicks.js";
-import {
-  learnerLexiconCorpusHeadwords,
-  type LearnerLexicon,
-} from "../tools/lexicon/parseLearnerLexiconYaml.js";
 import { syncLearnerLexiconFromFile } from "../tools/lexicon/syncLearnerLexicon.js";
 
 /** Inclusive rank in `word_counts ORDER BY count DESC` (1 = most frequent). */
@@ -30,23 +27,13 @@ if (START_INDEX < 1 || END_INDEX < START_INDEX) {
 }
 
 const db = openAnalysisDb();
-const learnerLexicon: LearnerLexicon = await syncLearnerLexiconFromFile(db);
-const lexiconCorpusHeadwords = learnerLexiconCorpusHeadwords(learnerLexicon);
+await syncLearnerLexiconFromFile(db, undefined, { clearPicksForHeadwords: [] });
 
 const rankedWords = getTopWordCountRows(db, END_INDEX).slice(START_INDEX - 1);
 
-const clearNonLexiconPicks = db.prepare(
-  "DELETE FROM corpus_sense_picks WHERE headword = ?",
-);
-for (const row of rankedWords) {
-  if (!lexiconCorpusHeadwords.has(row.word)) {
-    clearNonLexiconPicks.run(row.word);
-  }
-}
-
 console.log(
   `Analyze random occurrences — count rank ${START_INDEX}–${END_INDEX}, ` +
-    `${SAMPLE_PER_WORD} occurrence sample(s) per word`
+    `${SAMPLE_PER_WORD} occurrence sample(s) per word (null sense when no lexicon entry)`
 );
 
 type WordJob = {
@@ -61,12 +48,9 @@ type WordJob = {
 
 const jobs: WordJob[] = rankedWords.map((row, i) => {
   const rank = START_INDEX + i;
-  const inLexicon = lexiconCorpusHeadwords.has(row.word);
-  const indexed = inLexicon && isWordOccurrenceIndexed(db, row.word_id);
-  const initialPicks =
-    inLexicon && indexed ? countCorpusSensePicks(db, row.word) : 0;
-  const needed =
-    inLexicon && indexed ? Math.max(0, SAMPLE_PER_WORD - initialPicks) : 0;
+  const indexed = isWordOccurrenceIndexed(db, row.word_id);
+  const initialPicks = indexed ? countCorpusSensePicks(db, row.word) : 0;
+  const needed = indexed ? Math.max(0, SAMPLE_PER_WORD - initialPicks) : 0;
   return {
     rank,
     word: row.word,
@@ -142,11 +126,6 @@ for (let i = 0; i < jobs.length; i += 1) {
   const job = jobs[i]!;
   const wordIndex = i + 1;
 
-  if (!lexiconCorpusHeadwords.has(job.word)) {
-    refreshBar(bar, runPicks, job, wordIndex, 0, "skip — not in lexicon");
-    continue;
-  }
-
   if (!job.indexed) {
     refreshBar(bar, runPicks, job, wordIndex, 0, "skip — not indexed");
     continue;
@@ -201,6 +180,8 @@ for (let i = 0; i < jobs.length; i += 1) {
 }
 
 bar.stop();
+
+rebuildCorpusSenseEstimatedCounts(db);
 
 console.log(
   `Done — ${totalNewOccurrences} new pick(s) stored` +

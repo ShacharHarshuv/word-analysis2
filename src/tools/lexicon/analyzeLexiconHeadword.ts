@@ -6,6 +6,7 @@ import { countCorpusSensePicks } from "../db/corpusSensePicks.js";
 import { rebuildCorpusSenseEstimatedCountsForHeadword } from "../db/rebuildCorpusSenseEstimatedCountsForHeadword.js";
 import { processCorpusSensePicks } from "./processCorpusSensePicks.js";
 import { learnerLexiconCorpusHeadwords } from "./parseLearnerLexiconYaml.js";
+import { reprocessHeadwordPicks } from "./reprocessHeadwordPicks.js";
 import { syncLearnerLexiconFromFile } from "./syncLearnerLexicon.js";
 
 const sampleTarget = 10;
@@ -63,14 +64,6 @@ export async function syncAndRunLexiconHeadword(
     clearPicksForHeadwords: [],
   });
 
-  if (!learnerLexiconCorpusHeadwords(lexicon).has(normalized)) {
-    return {
-      headword: normalized,
-      synced: true,
-      analyzed: false,
-    } satisfies SyncAndRunLexiconHeadwordResult;
-  }
-
   const wordRow = db
     .prepare("SELECT word_id FROM word_counts WHERE word = ?")
     .get(normalized) as { word_id: number } | undefined;
@@ -81,6 +74,35 @@ export async function syncAndRunLexiconHeadword(
     throw new Error(
       `"${normalized}" is not in the occurrence index — build index first`,
     );
+  }
+
+  const inLexicon = learnerLexiconCorpusHeadwords(lexicon).has(normalized);
+  const existingPicks = countCorpusSensePicks(db, normalized);
+
+  if (!inLexicon) {
+    if (existingPicks > 0) {
+      await reprocessHeadwordPicks(db, normalized);
+      return {
+        headword: normalized,
+        synced: true,
+        analyzed: true,
+        totalPicks: countCorpusSensePicks(db, normalized),
+        newPicks: 0,
+        sampleTarget,
+      } satisfies SyncAndRunLexiconHeadwordResult;
+    }
+
+    const { totalPicks, newPicks, sampleTarget: target } =
+      await sampleLexiconHeadwordPicks(db, normalized);
+    rebuildCorpusSenseEstimatedCountsForHeadword(db, normalized);
+    return {
+      headword: normalized,
+      synced: true,
+      analyzed: true,
+      totalPicks,
+      newPicks,
+      sampleTarget: target,
+    } satisfies SyncAndRunLexiconHeadwordResult;
   }
 
   db.prepare("DELETE FROM corpus_sense_picks WHERE headword = ?").run(normalized);
