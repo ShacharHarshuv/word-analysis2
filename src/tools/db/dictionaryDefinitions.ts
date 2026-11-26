@@ -54,7 +54,7 @@ const readCachedStmt = `
   FROM dictionary_headword_lookup l
   LEFT JOIN dictionary_definitions d ON d.headword = l.headword
   WHERE l.headword = ?
-  ORDER BY d.id
+  ORDER BY d.sense_index ASC, d.id ASC
 `;
 
 const readCachedBatchStmt = `
@@ -70,7 +70,7 @@ const readCachedBatchStmt = `
   FROM dictionary_headword_lookup l
   LEFT JOIN dictionary_definitions d ON d.headword = l.headword
   WHERE l.headword IN (SELECT value FROM json_each(?))
-  ORDER BY l.headword, d.id
+  ORDER BY l.headword, d.sense_index ASC, d.id ASC
 `;
 
 const readSurfaceChoicesBatchStmt = `
@@ -86,7 +86,7 @@ const readSurfaceChoicesBatchStmt = `
   FROM dictionary_surface_choices c
   INNER JOIN dictionary_definitions d ON d.id = c.dictionary_definition_id
   WHERE c.surface_headword IN (SELECT value FROM json_each(?))
-  ORDER BY c.surface_headword, c.sort_order, d.id
+  ORDER BY c.surface_headword, c.sort_order, d.sense_index ASC, d.id ASC
 `;
 
 const findDefinitionIdStmt = `

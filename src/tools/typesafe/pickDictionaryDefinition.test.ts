@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { before, describe, it } from "node:test";
 
+import { openAnalysisDb } from "../db/sqlite.js";
 import { getDictionaryDefinitions } from "../lexicon/dictionaryDefinitions.js";
+import { syncLearnerLexiconFromFile } from "../lexicon/syncLearnerLexicon.js";
 import { pickDictionaryDefinitionGoldenCases } from "./pickDictionaryDefinition.fixtures.js";
 import { pickDictionaryDefinition } from "./pickDictionaryDefinition.js";
 
@@ -21,6 +23,12 @@ describe("pickDictionaryDefinition", () => {
   describe("golden cases (live Jev)", {
     skip: hasTypeSafeKey ? false : "TYPESAFE_API_KEY not set",
   }, () => {
+    before(async () => {
+      const db = openAnalysisDb();
+      await syncLearnerLexiconFromFile(db);
+      db.close();
+    });
+
     for (const testCase of pickDictionaryDefinitionGoldenCases) {
       it(testCase.name, async () => {
         let definitionHeadwords: string | readonly string[];

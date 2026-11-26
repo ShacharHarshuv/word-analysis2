@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { clearCorpusOccurrenceIndex } from "./corpusOccurrenceIndex.js";
 
-export const schemaVersion = 8;
+export const schemaVersion = 9;
 
 const defaultDbPath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -134,6 +134,13 @@ function migrateToV7(db: Database.Database) {
   migrateToV8(db);
 }
 
+function definitionsHaveSenseIndex(db: Database.Database) {
+  const columns = db
+    .prepare("PRAGMA table_info(dictionary_definitions)")
+    .all() as { name: string }[];
+  return columns.some((column) => column.name === "sense_index");
+}
+
 function migrateToV8(db: Database.Database) {
   if (!generatedExamplesTableExists(db)) {
     db.exec(`
@@ -148,6 +155,19 @@ function migrateToV8(db: Database.Database) {
 
       CREATE INDEX dictionary_sense_generated_examples_generated_at_idx
         ON dictionary_sense_generated_examples (generated_at DESC);
+    `);
+  }
+
+  migrateToV9(db);
+}
+
+function migrateToV9(db: Database.Database) {
+  if (!definitionsHaveSenseIndex(db)) {
+    db.exec(`
+      ALTER TABLE dictionary_definitions ADD COLUMN sense_index INTEGER;
+      CREATE UNIQUE INDEX IF NOT EXISTS dictionary_definitions_headword_sense_idx
+        ON dictionary_definitions (headword, sense_index)
+        WHERE sense_index IS NOT NULL;
     `);
   }
 

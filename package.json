@@ -11,6 +11,7 @@
     "build-word-counts": "tsx src/scripts/build-word-counts.ts",
     "build-corpus-occurrence-index": "tsx src/scripts/build-corpus-occurrence-index.ts",
     "clean-corpus-occurrence-index": "tsx src/scripts/clean-corpus-occurrence-index.ts",
+    "sync-learner-lexicon": "tsx src/scripts/sync-learner-lexicon.ts",
     "analyze-random-occurrences": "tsx src/scripts/analyze-random-occurrences.ts",
     "build-sense-estimated-counts": "tsx src/scripts/build-sense-estimated-counts.ts",
     "build-dictionary-sense-generated-examples": "tsx src/scripts/build-dictionary-sense-generated-examples.ts",
@@ -58,6 +59,7 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.2",
+    "yaml": "^2.8.1",
     "zod": "^4.6.7"
   },
   "allowScripts": {
