@@ -12,6 +12,7 @@
     "build-corpus-occurrence-index": "tsx src/scripts/build-corpus-occurrence-index.ts",
     "clean-corpus-occurrence-index": "tsx src/scripts/clean-corpus-occurrence-index.ts",
     "analyze-random-occurrences": "tsx src/scripts/analyze-random-occurrences.ts",
+    "clear-corpus-analysis": "tsx src/scripts/clear-corpus-analysis.ts",
     "build-sense-estimated-counts": "tsx src/scripts/build-sense-estimated-counts.ts",
     "build-dictionary-sense-generated-examples": "tsx src/scripts/build-dictionary-sense-generated-examples.ts",
     "export-anki-deck": "tsx src/scripts/export-anki-deck.ts",

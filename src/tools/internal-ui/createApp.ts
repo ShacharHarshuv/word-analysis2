@@ -7,6 +7,7 @@ import {
   listCorpusSenseEstimatedCounts,
   listUnanalyzedWordCounts,
 } from "../db/listCorpusSenseEstimatedCounts.js";
+import { clearCorpusSenseAnalysis } from "../db/clearCorpusSenseAnalysis.js";
 import { openAnalysisDb } from "../db/sqlite.js";
 import { getDictionaryDefinitions } from "../lexicon/dictionaryDefinitions.js";
 import { registerCorpusSenseOccurrenceReprocessRoute } from "./registerCorpusSenseOccurrenceReprocessRoute.js";
@@ -25,6 +26,16 @@ export function createInternalUiApp() {
       rows: listCorpusSenseEstimatedCounts(db),
       unanalyzedHeadwords: listUnanalyzedWordCounts(db),
     });
+  });
+
+  app.post("/api/corpus-sense-analysis/clear", (_req, res) => {
+    try {
+      res.json(clearCorpusSenseAnalysis(db));
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   });
 
   app.get("/api/dictionary-sense-generated-examples", (_req, res) => {

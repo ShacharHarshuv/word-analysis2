@@ -27,6 +27,10 @@ export type CorpusSenseEstimatedCountsResponse = {
   unanalyzedHeadwords: { headword: string; count: number }[];
 };
 
+export type ClearCorpusSenseAnalysisResponse = {
+  deletedPicks: number;
+};
+
 export type CorpusSenseAnalyzedOccurrence = {
   spanishMarked: string;
   english: string;

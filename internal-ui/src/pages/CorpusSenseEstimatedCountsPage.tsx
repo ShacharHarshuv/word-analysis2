@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { fetchCorpusSenseEstimatedCounts } from "../api/client.js";
+import {
+  clearCorpusSenseAnalysis,
+  fetchCorpusSenseEstimatedCounts,
+} from "../api/client.js";
 import type { CorpusSenseEstimatedCountRow } from "../api/types.js";
 import { SenseEstimatedCountsList } from "../components/corpus-sense-estimated-counts/SenseEstimatedCountsList.js";
 
@@ -53,6 +56,13 @@ export function CorpusSenseEstimatedCountsPage() {
   >();
   const [error, setError] = useState<string | undefined>();
   const [hideSingleSampleRows, setHideSingleSampleRows] = useState(false);
+  const [clearBusy, setClearBusy] = useState(false);
+
+  const loadCounts = () =>
+    fetchCorpusSenseEstimatedCounts().then((data) => {
+      setRows(data.rows);
+      setUnanalyzedHeadwords(data.unanalyzedHeadwords);
+    });
 
   const visibleRows = useMemo(() => {
     if (!rows || !unanalyzedHeadwords) return undefined;
@@ -76,36 +86,59 @@ export function CorpusSenseEstimatedCountsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchCorpusSenseEstimatedCounts()
-      .then((data) => {
-        if (!cancelled) {
-          setRows(data.rows);
-          setUnanalyzedHeadwords(data.unanalyzedHeadwords);
-        }
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : String(err));
-        }
-      });
+    loadCounts().catch((err: unknown) => {
+      if (!cancelled) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
     return () => {
       cancelled = true;
     };
   }, []);
 
+  const handleClearAnalysis = async () => {
+    if (
+      !window.confirm(
+        "Are you sure you want to clear all corpus sense analysis? All stored picks will be deleted and cannot be undone.",
+      )
+    ) {
+      return;
+    }
+    setClearBusy(true);
+    setError(undefined);
+    try {
+      await clearCorpusSenseAnalysis();
+      await loadCounts();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setClearBusy(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-6xl">
-      <header className="mb-3">
-        <h1 className="text-lg font-semibold tracking-tight">
-          Corpus sense estimated counts
-        </h1>
-        <p className="mt-0.5 text-xs text-stone-600">
-          Rows from{" "}
-          <code className="rounded bg-stone-200 px-1 py-0.5 text-xs">
-            corpus_sense_estimated_counts
-          </code>
-          , sorted by estimated count (descending). Null definition IDs are kept.
-        </p>
+      <header className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-semibold tracking-tight">
+            Corpus sense estimated counts
+          </h1>
+          <p className="mt-0.5 text-xs text-stone-600">
+            Rows from{" "}
+            <code className="rounded bg-stone-200 px-1 py-0.5 text-xs">
+              corpus_sense_estimated_counts
+            </code>
+            , sorted by estimated count (descending). Null definition IDs are kept.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="rounded border border-red-700 bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-40"
+          disabled={clearBusy}
+          onClick={() => void handleClearAnalysis()}
+        >
+          {clearBusy ? "Clearing…" : "Clear analysis"}
+        </button>
       </header>
 
       {error ? (

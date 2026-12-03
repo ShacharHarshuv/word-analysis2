@@ -1,4 +1,5 @@
 import type {
+  ClearCorpusSenseAnalysisResponse,
   CorpusSenseEstimatedCountDetail,
   CorpusSenseEstimatedCountsResponse,
   DictionarySenseGeneratedExamplesResponse,
@@ -50,6 +51,13 @@ export function fetchDictionarySenseGeneratedExamples() {
 export function fetchCorpusSenseEstimatedCounts() {
   return getJson<CorpusSenseEstimatedCountsResponse>(
     "/api/corpus-sense-estimated-counts",
+  );
+}
+
+export function clearCorpusSenseAnalysis() {
+  return postJson<ClearCorpusSenseAnalysisResponse>(
+    "/api/corpus-sense-analysis/clear",
+    {},
   );
 }
 
