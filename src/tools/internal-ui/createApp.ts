@@ -10,6 +10,7 @@ import {
 import { clearCorpusSenseAnalysis } from "../db/clearCorpusSenseAnalysis.js";
 import { openAnalysisDb } from "../db/sqlite.js";
 import { getDictionaryDefinitions } from "../lexicon/dictionaryDefinitions.js";
+import { listWordCountsPage } from "../db/wordCounts.js";
 import { registerCorpusSenseOccurrenceReprocessRoute } from "./registerCorpusSenseOccurrenceReprocessRoute.js";
 
 export function createInternalUiApp() {
@@ -40,6 +41,12 @@ export function createInternalUiApp() {
 
   app.get("/api/dictionary-sense-generated-examples", (_req, res) => {
     res.json({ rows: listDictionarySenseGeneratedExamples(db) });
+  });
+
+  app.get("/api/raw-word-frequencies", (req, res) => {
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+    const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));
+    res.json(listWordCountsPage(db, offset, limit));
   });
 
   app.get(

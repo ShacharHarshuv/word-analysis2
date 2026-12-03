@@ -22,6 +22,9 @@ export function AppLayout() {
           <NavLink to="/corpus-sense-estimated-counts" className={navLinkClass}>
             Sense estimated counts
           </NavLink>
+          <NavLink to="/raw-frequencies" className={navLinkClass}>
+            Raw frequencies
+          </NavLink>
         </nav>
       </aside>
       <main className="min-w-0 flex-1 px-4 py-4">

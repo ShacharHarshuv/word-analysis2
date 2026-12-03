@@ -3,6 +3,7 @@ import type {
   CorpusSenseEstimatedCountDetail,
   CorpusSenseEstimatedCountsResponse,
   DictionarySenseGeneratedExamplesResponse,
+  RawWordFrequenciesResponse,
   ReprocessAllCorpusSenseOccurrencesResponse,
 } from "./types.js";
 
@@ -51,6 +52,16 @@ export function fetchDictionarySenseGeneratedExamples() {
 export function fetchCorpusSenseEstimatedCounts() {
   return getJson<CorpusSenseEstimatedCountsResponse>(
     "/api/corpus-sense-estimated-counts",
+  );
+}
+
+export function fetchRawWordFrequencies(offset: number, limit: number) {
+  const params = new URLSearchParams({
+    offset: String(offset),
+    limit: String(limit),
+  });
+  return getJson<RawWordFrequenciesResponse>(
+    `/api/raw-word-frequencies?${params}`,
   );
 }
 

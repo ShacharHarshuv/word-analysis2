@@ -91,3 +91,16 @@ export type ReprocessAllCorpusSenseOccurrencesResponse =
     attempted: number;
     errors: string[];
   };
+
+export type RawWordFrequencyRow = {
+  rank: number;
+  word: string;
+  count: number;
+};
+
+export type RawWordFrequenciesResponse = {
+  rows: { word: string; count: number }[];
+  total: number;
+  offset: number;
+  limit: number;
+};

@@ -27,6 +27,24 @@ export function getTopWordCountRows(db: Database.Database, limit: number) {
     .all(limit) as { word_id: number; word: string; count: number }[];
 }
 
+export function listWordCountsPage(
+  db: Database.Database,
+  offset: number,
+  limit: number,
+) {
+  const total = (
+    db.prepare("SELECT COUNT(*) AS total FROM word_counts").get() as {
+      total: number;
+    }
+  ).total;
+  const rows = db
+    .prepare(
+      "SELECT word, count FROM word_counts ORDER BY count DESC, word ASC LIMIT ? OFFSET ?",
+    )
+    .all(limit, offset) as { word: string; count: number }[];
+  return { rows, total, offset, limit };
+}
+
 export function getWordCountRowById(db: Database.Database, wordId: number) {
   return db
     .prepare(
