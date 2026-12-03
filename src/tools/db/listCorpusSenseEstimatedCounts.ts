@@ -95,16 +95,28 @@ export function listCorpusSenseEstimatedCounts(db: Database.Database) {
 }
 
 export function listUnanalyzedWordCounts(db: Database.Database) {
+  const minEstimated = (
+    db
+      .prepare(
+        "SELECT MIN(estimated_count) AS min_estimated FROM corpus_sense_estimated_counts",
+      )
+      .get() as { min_estimated: number | null }
+  ).min_estimated;
+  if (minEstimated == null) {
+    return [];
+  }
+
   return db
     .prepare(
       `
     SELECT word AS headword, count
     FROM word_counts
-    WHERE NOT EXISTS (
-      SELECT 1 FROM corpus_sense_picks p WHERE p.headword = word_counts.word
-    )
+    WHERE count > ?
+      AND NOT EXISTS (
+        SELECT 1 FROM corpus_sense_picks p WHERE p.headword = word_counts.word
+      )
     ORDER BY count DESC, word ASC
   `,
     )
-    .all() as { headword: string; count: number }[];
+    .all(minEstimated) as { headword: string; count: number }[];
 }

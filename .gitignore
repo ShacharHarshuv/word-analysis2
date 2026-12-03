@@ -13,3 +13,4 @@ corpus/_preview/
 .env
 .env.*
 .history/
+pnpm-lock.yaml
