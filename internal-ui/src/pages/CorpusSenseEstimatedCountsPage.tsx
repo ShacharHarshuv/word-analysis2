@@ -6,6 +6,7 @@ import {
 } from "../api/client.js";
 import type { CorpusSenseEstimatedCountRow } from "../api/types.js";
 import { AnalyzeRandomOccurrencesDialog } from "../components/analyze-random-occurrences/AnalyzeRandomOccurrencesDialog.js";
+import { ExportCorpusSenseEstimatedCountsDialog } from "../components/corpus-sense-estimated-counts/ExportCorpusSenseEstimatedCountsDialog.js";
 import { SenseEstimatedCountsList } from "../components/corpus-sense-estimated-counts/SenseEstimatedCountsList.js";
 
 function mergeVisibleCorpusSenseEstimatedCounts(
@@ -59,6 +60,7 @@ export function CorpusSenseEstimatedCountsPage() {
   const [hideSingleSampleRows, setHideSingleSampleRows] = useState(false);
   const [clearBusy, setClearBusy] = useState(false);
   const [analyzeDialogOpen, setAnalyzeDialogOpen] = useState(false);
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
 
   const loadCounts = () =>
     fetchCorpusSenseEstimatedCounts().then((data) => {
@@ -136,6 +138,14 @@ export function CorpusSenseEstimatedCountsPage() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
+            className="rounded border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-50 disabled:opacity-40"
+            disabled={!visibleRows?.length}
+            onClick={() => setExportDialogOpen(true)}
+          >
+            Export Excel
+          </button>
+          <button
+            type="button"
             className="rounded border border-stone-800 bg-stone-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-stone-900 disabled:opacity-40"
             disabled={clearBusy}
             onClick={() => setAnalyzeDialogOpen(true)}
@@ -158,6 +168,15 @@ export function CorpusSenseEstimatedCountsPage() {
         onClose={() => setAnalyzeDialogOpen(false)}
         onComplete={() => void loadCounts()}
       />
+
+      {visibleRows && senseCountByHeadword ? (
+        <ExportCorpusSenseEstimatedCountsDialog
+          open={exportDialogOpen}
+          onClose={() => setExportDialogOpen(false)}
+          rows={visibleRows}
+          senseCountByHeadword={senseCountByHeadword}
+        />
+      ) : null}
 
       {error ? (
         <p className="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
