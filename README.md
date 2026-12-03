@@ -1,0 +1,42 @@
+# word-analysis2
+
+Local TypeScript tooling for parallel-corpus word sense analysis. See [AGENTS.md](./AGENTS.md) for layout and scripts.
+
+## Local files (not in git)
+
+### Required for full pipeline
+
+| Path | What | How to get |
+| --- | --- | --- |
+| `corpus/` parallel en–es lines | Moses-style English + Spanish (~100M lines) | [OPUS OpenSubtitles en–es](https://opus.nlpl.eu/OpenSubtitles.php): drop `OpenSubtitles.en-es.en` + `.es` (or `.gz`), or put `en-es.txt.zip` in `corpus/` (auto-extracts on first use). Alternatives: `en-es.txt.gz`, `en.txt.gz` + `es.txt.gz`. |
+| `dictionary/kaikki.org-dictionary-Spanish.jsonl` | Spanish Wiktionary senses (~1 GB) | [Kaikki Spanish dictionary](https://kaikki.org/dictionary/Spanish/index.html) → download postprocessed JSONL; save under `dictionary/` with this exact name. |
+| `.env` | API keys | `cp example.env .env` and set keys below. |
+
+### Environment (`.env`)
+
+| Variable | When |
+| --- | --- |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Analysis & LLM tools (`LLM_PROVIDER`, optional `LLM_MODEL`) |
+| `TYPESAFE_API_KEY` | TypeSafe / Jev sandboxes |
+| `WORD_ANALYSIS_DB_PATH` | Optional; default `data/word-analysis.sqlite` |
+
+### Generated on first use (keep or delete freely)
+
+| Path | Created by |
+| --- | --- |
+| `data/word-analysis.sqlite` | DB opens on first script run |
+| `corpus/.index/` | `npm run index-corpus` |
+| `dictionary/.index/` | First dictionary lookup / analysis |
+
+## Minimal bootstrap
+
+```bash
+npm install
+# add corpus + dictionary + .env as above
+npm run index-corpus
+npm run build-word-counts
+npm run build-corpus-occurrence-index
+npm run analyze-random-occurrences   # or use Internal UI
+npm run build-sense-estimated-counts
+npm run dev:internal-ui
+```
