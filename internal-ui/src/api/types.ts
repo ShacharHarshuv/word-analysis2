@@ -29,6 +29,7 @@ export type CorpusSenseEstimatedCountsResponse = {
 
 export type ClearCorpusSenseAnalysisResponse = {
   deletedPicks: number;
+  deletedDictionaryDefinitions: number;
 };
 
 export type AnalyzeRandomOccurrencesOptions = {

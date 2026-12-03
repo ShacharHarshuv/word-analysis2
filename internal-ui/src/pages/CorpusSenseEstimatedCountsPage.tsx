@@ -101,7 +101,7 @@ export function CorpusSenseEstimatedCountsPage() {
   const handleClearAnalysis = async () => {
     if (
       !window.confirm(
-        "Are you sure you want to clear all corpus sense analysis? All stored picks will be deleted and cannot be undone.",
+        "Are you sure? This deletes all corpus sense picks and cached dictionary definitions (lookup + surface choices). Cannot be undone.",
       )
     ) {
       return;

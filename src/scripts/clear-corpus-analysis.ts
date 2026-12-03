@@ -4,8 +4,10 @@ import { clearCorpusSenseAnalysis } from "../tools/db/clearCorpusSenseAnalysis.j
 import { openAnalysisDb } from "../tools/db/sqlite.js";
 
 const db = openAnalysisDb();
-const { deletedPicks } = clearCorpusSenseAnalysis(db);
+const { deletedPicks, deletedDictionaryDefinitions } =
+  clearCorpusSenseAnalysis(db);
 console.log(
-  `Cleared corpus sense analysis — ${deletedPicks.toLocaleString()} pick(s) deleted → ${db.name}`,
+  `Cleared corpus sense analysis — ${deletedPicks.toLocaleString()} pick(s), ` +
+    `${deletedDictionaryDefinitions.toLocaleString()} cached definition(s) → ${db.name}`,
 );
 db.close();

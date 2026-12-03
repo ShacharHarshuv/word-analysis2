@@ -8,7 +8,10 @@ import type {
 } from "../../api/types.js";
 import { AnalyzeRandomOccurrencesFormFields } from "./AnalyzeRandomOccurrencesFormFields.js";
 import { AnalyzeRandomOccurrencesProgressPanel } from "./AnalyzeRandomOccurrencesProgress.js";
-import { defaultAnalyzeRandomOccurrencesOptions } from "./defaultAnalyzeOptions.js";
+import {
+  loadStoredAnalyzeOptions,
+  saveStoredAnalyzeOptions,
+} from "./storedAnalyzeOptions.js";
 
 function validateClientOptions(options: AnalyzeRandomOccurrencesOptions) {
   if (options.startIndex < 1 || options.endIndex < options.startIndex) {
@@ -30,7 +33,12 @@ export function AnalyzeRandomOccurrencesDialog({
   onComplete: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [options, setOptions] = useState(defaultAnalyzeRandomOccurrencesOptions);
+  const [options, setOptions] = useState(loadStoredAnalyzeOptions);
+
+  const updateOptions = (next: AnalyzeRandomOccurrencesOptions) => {
+    setOptions(next);
+    saveStoredAnalyzeOptions(next);
+  };
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [progress, setProgress] = useState<AnalyzeRandomOccurrencesProgress>();
@@ -57,7 +65,6 @@ export function AnalyzeRandomOccurrencesDialog({
   const handleClose = () => {
     if (running) return;
     resetRunState();
-    setOptions(defaultAnalyzeRandomOccurrencesOptions);
     onClose();
   };
 
@@ -104,7 +111,7 @@ export function AnalyzeRandomOccurrencesDialog({
           <AnalyzeRandomOccurrencesFormFields
             options={options}
             disabled={running}
-            onChange={setOptions}
+            onChange={updateOptions}
           />
 
           {error ? (
