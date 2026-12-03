@@ -131,7 +131,7 @@ export function CorpusSenseEstimatedCountDetailPage() {
   }, [decodedHeadword, senseId, parsedSenseId]);
 
   return (
-    <div className="mx-auto max-w-[90rem]">
+    <div className="mx-auto flex min-h-0 max-w-[90rem] flex-1 flex-col">
       <p className="mb-3 text-xs">
         <Link
           to="/corpus-sense-estimated-counts"
@@ -152,7 +152,7 @@ export function CorpusSenseEstimatedCountDetailPage() {
       ) : detail === undefined ? (
         <p className="text-sm text-stone-500">Loading…</p>
       ) : (
-        <div className="flex h-[calc(100dvh-6rem)] min-h-[20rem] flex-col">
+        <div className="flex min-h-0 flex-1 flex-col">
           <header className="mb-4 shrink-0">
             <h1 className="text-lg font-semibold tracking-tight">
               <span className="font-medium">

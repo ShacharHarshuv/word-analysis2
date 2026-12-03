@@ -119,8 +119,8 @@ export function CorpusSenseEstimatedCountsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <header className="mb-3 flex flex-wrap items-start justify-between gap-3">
+    <div className="mx-auto flex min-h-0 max-w-6xl flex-1 flex-col">
+      <header className="mb-3 flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-lg font-semibold tracking-tight">
             Corpus sense estimated counts
@@ -167,7 +167,7 @@ export function CorpusSenseEstimatedCountsPage() {
         <p className="text-sm text-stone-500">Loading…</p>
       ) : visibleRows && senseCountByHeadword ? (
         <>
-          <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500">
+          <div className="mb-2 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500">
             <p>
               {visibleRows.length} rows
               {hideSingleSampleRows
@@ -190,6 +190,7 @@ export function CorpusSenseEstimatedCountsPage() {
           <SenseEstimatedCountsList
             rows={visibleRows}
             senseCountByHeadword={senseCountByHeadword}
+            scrollContained
           />
         </>
       ) : null}

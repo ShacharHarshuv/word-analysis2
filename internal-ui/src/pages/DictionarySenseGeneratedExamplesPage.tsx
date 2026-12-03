@@ -29,7 +29,7 @@ export function DictionarySenseGeneratedExamplesPage() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-[90rem]">
+    <div className="mx-auto min-h-0 max-w-[90rem] flex-1 overflow-y-auto overscroll-contain">
       <h1 className="mb-1 text-lg font-semibold tracking-tight">
         Generated learner examples
       </h1>

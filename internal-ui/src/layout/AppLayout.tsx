@@ -10,7 +10,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 
 export function AppLayout() {
   return (
-    <div className="flex min-h-screen">
+    <div className="flex h-screen overflow-hidden">
       <aside className="w-56 shrink-0 border-r border-stone-200 bg-white px-3 py-6">
         <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-wide text-stone-500">
           Internal
@@ -27,7 +27,7 @@ export function AppLayout() {
           </NavLink>
         </nav>
       </aside>
-      <main className="min-w-0 flex-1 px-4 py-4">
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-4 py-4">
         <Outlet />
       </main>
     </div>

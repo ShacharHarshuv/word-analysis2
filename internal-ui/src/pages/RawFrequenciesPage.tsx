@@ -40,7 +40,7 @@ export function RawFrequenciesPage() {
   const pageCount = total === undefined ? undefined : Math.ceil(total / pageSize);
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto min-h-0 max-w-3xl flex-1 overflow-y-auto overscroll-contain">
       <h1 className="mb-1 text-lg font-semibold tracking-tight">Raw frequencies</h1>
       <p className="mb-4 text-xs text-stone-600">
         Corpus token counts from{" "}

@@ -7,18 +7,34 @@ import {
 type Props = {
   rows: CorpusSenseEstimatedCountRow[];
   senseCountByHeadword: Map<string, number>;
+  scrollContained?: boolean;
 };
 
-export function SenseEstimatedCountsList({ rows, senseCountByHeadword }: Props) {
+export function SenseEstimatedCountsList({
+  rows,
+  senseCountByHeadword,
+  scrollContained = false,
+}: Props) {
   const firstZeroSampleIndex = rows.findIndex((row) => row.sampleCount === 0);
   const lastBeforeZeroSamplesIndex =
     firstZeroSampleIndex > 0 ? firstZeroSampleIndex - 1 : undefined;
 
+  const rootClass = scrollContained
+    ? "flex min-h-0 flex-1 flex-col overflow-hidden rounded border border-stone-200 bg-white text-xs"
+    : "rounded border border-stone-200 bg-white text-xs";
+
+  const headerClass = [
+    `${senseEstimatedCountRowGridClass} border-b border-stone-200 bg-stone-50 px-2 py-1 font-medium uppercase tracking-wide text-stone-500`,
+    scrollContained ? "shrink-0" : "",
+  ].join(" ");
+
+  const listClass = scrollContained
+    ? "min-h-0 flex-1 divide-y divide-stone-100 overflow-y-auto overscroll-contain px-2"
+    : "divide-y divide-stone-100 px-2";
+
   return (
-    <div className="rounded border border-stone-200 bg-white text-xs">
-      <div
-        className={`${senseEstimatedCountRowGridClass} border-b border-stone-200 bg-stone-50 px-2 py-1 font-medium uppercase tracking-wide text-stone-500`}
-      >
+    <div className={rootClass}>
+      <div className={headerClass}>
         <span>#</span>
         <span>Word</span>
         <span className="text-right">Senses</span>
@@ -27,7 +43,7 @@ export function SenseEstimatedCountsList({ rows, senseCountByHeadword }: Props) 
         <span>Sense</span>
         <span className="border-l border-stone-200 pl-2">Dictionary examples</span>
       </div>
-      <ul className="divide-y divide-stone-100 px-2">
+      <ul className={listClass}>
         {rows.map((row, index) => (
           <li
             key={
