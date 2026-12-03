@@ -1,4 +1,7 @@
 import type {
+  AnalyzeRandomOccurrencesOptions,
+  AnalyzeRandomOccurrencesProgress,
+  AnalyzeRandomOccurrencesResult,
   ClearCorpusSenseAnalysisResponse,
   CorpusSenseEstimatedCountDetail,
   CorpusSenseEstimatedCountsResponse,
@@ -70,6 +73,55 @@ export function clearCorpusSenseAnalysis() {
     "/api/corpus-sense-analysis/clear",
     {},
   );
+}
+
+type AnalyzeRandomOccurrencesStreamEvent =
+  | ({ type: "progress" } & AnalyzeRandomOccurrencesProgress)
+  | ({ type: "done" } & AnalyzeRandomOccurrencesResult)
+  | { type: "error"; error: string };
+
+export async function runAnalyzeRandomOccurrences(
+  options: AnalyzeRandomOccurrencesOptions,
+  onProgress?: (progress: AnalyzeRandomOccurrencesProgress) => void,
+) {
+  const response = await fetch("/api/analyze-random-occurrences", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(options),
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    let message: string | undefined;
+    if (text) {
+      try {
+        const payload = JSON.parse(text) as { error?: string };
+        if (typeof payload.error === "string") {
+          message = payload.error;
+        }
+      } catch {
+        // ignore non-JSON bodies
+      }
+    }
+    throw new Error(message ?? `${response.status} ${response.statusText}`);
+  }
+
+  return readNdjsonStream<AnalyzeRandomOccurrencesResult>(response, (event) => {
+    const line = event as AnalyzeRandomOccurrencesStreamEvent;
+    if (line.type === "progress") {
+      const { type: _type, ...progress } = line;
+      onProgress?.(progress);
+      return undefined;
+    }
+    if (line.type === "error") {
+      throw new Error(line.error);
+    }
+    if (line.type === "done") {
+      const { type: _type, ...result } = line;
+      return result;
+    }
+    return undefined;
+  });
 }
 
 export function fetchCorpusSenseEstimatedCountDetail(

@@ -31,6 +31,32 @@ export type ClearCorpusSenseAnalysisResponse = {
   deletedPicks: number;
 };
 
+export type AnalyzeRandomOccurrencesOptions = {
+  startIndex: number;
+  endIndex: number;
+  samplesPerMillion: number;
+  minSamplesPerWord: number;
+  maxSamplesPerWord: number;
+};
+
+export type AnalyzeRandomOccurrencesProgress = {
+  runPicks: number;
+  totalNeeded: number;
+  wordIndex: number;
+  wordCount: number;
+  rank: number;
+  word: string;
+  picks: number;
+  targetSamples: number;
+  status: string;
+};
+
+export type AnalyzeRandomOccurrencesResult = {
+  totalNewOccurrences: number;
+  totalSkippedWords: number;
+  warnings: string[];
+};
+
 export type CorpusSenseAnalyzedOccurrence = {
   spanishMarked: string;
   english: string;

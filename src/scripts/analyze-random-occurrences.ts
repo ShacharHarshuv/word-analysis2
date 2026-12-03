@@ -2,190 +2,89 @@ import "../loadEnv.js";
 
 import { SingleBar } from "cli-progress";
 
-import { drawRandomWordOccurrence } from "../tools/corpus/randomWordOccurrence.js";
-import { countCorpusSensePicks } from "../tools/db/corpusSensePicks.js";
-import { isWordOccurrenceIndexed } from "../tools/db/corpusOccurrenceIndex.js";
+import {
+  buildAnalyzeRandomOccurrenceJobs,
+  runAnalyzeRandomOccurrences,
+  type AnalyzeRandomOccurrencesOptions,
+} from "../tools/corpus/analyzeRandomOccurrences.js";
 import { openAnalysisDb } from "../tools/db/sqlite.js";
-import { getTopWordCountRows } from "../tools/db/wordCounts.js";
-import { processCorpusSensePicks } from "../tools/lexicon/processCorpusSensePicks.js";
 
-/** Inclusive rank in `word_counts ORDER BY count DESC` (1 = most frequent). */
-const START_INDEX = 1;
-const END_INDEX = 500;
-
-/** Target stored sense picks (one per marked occurrence) per headword. */
-const SAMPLE_PER_WORD = 10;
-
-const MAX_DRAW_ATTEMPTS_PER_SAMPLE = 50;
-
-if (START_INDEX < 1 || END_INDEX < START_INDEX) {
-  throw new Error(
-    "START_INDEX must be ≥ 1 and END_INDEX must be ≥ START_INDEX"
-  );
-}
+const options = {
+  startIndex: 1,
+  endIndex: 500,
+  samplesPerMillion: 10,
+  minSamplesPerWord: 1,
+  maxSamplesPerWord: 10,
+} satisfies AnalyzeRandomOccurrencesOptions;
 
 const db = openAnalysisDb();
 
-const rankedWords = getTopWordCountRows(db, END_INDEX).slice(START_INDEX - 1);
-
 console.log(
-  `Analyze random occurrences — count rank ${START_INDEX}–${END_INDEX}, ` +
-    `${SAMPLE_PER_WORD} occurrence sample(s) per word`
+  `Analyze random occurrences — count rank ${options.startIndex}–${options.endIndex}, ` +
+    `${options.samplesPerMillion} sample(s)/M (min ${options.minSamplesPerWord}, max ${options.maxSamplesPerWord})`,
 );
 
-type WordJob = {
-  rank: number;
-  word: string;
-  wordId: number;
-  corpusCount: number;
-  indexed: boolean;
-  initialPicks: number;
-  needed: number;
-};
-
-const jobs: WordJob[] = rankedWords.map((row, i) => {
-  const rank = START_INDEX + i;
-  const indexed = isWordOccurrenceIndexed(db, row.word_id);
-  const initialPicks = indexed ? countCorpusSensePicks(db, row.word) : 0;
-  const needed = indexed ? Math.max(0, SAMPLE_PER_WORD - initialPicks) : 0;
-  return {
-    rank,
-    word: row.word,
-    wordId: row.word_id,
-    corpusCount: row.count,
-    indexed,
-    initialPicks,
-    needed,
-  };
-});
-
-const totalNeeded = jobs.reduce((sum, job) => sum + job.needed, 0);
-let totalNewOccurrences = 0;
-let totalSkippedWords = jobs.filter(
-  (job) => job.indexed && job.needed === 0
-).length;
-const warnings: string[] = [];
-
-function wordProgressLabel(picks: number) {
-  const pct = Math.min(100, Math.round((100 * picks) / SAMPLE_PER_WORD));
-  return `${picks}/${SAMPLE_PER_WORD} (${pct}%)`;
-}
-
-function refreshBar(
-  bar: SingleBar,
-  runPicks: number,
-  job: WordJob,
-  wordIndex: number,
-  picks: number,
-  status: string
-) {
-  bar.update(runPicks, {
-    rank: String(job.rank),
-    word: job.word,
-    wordProgress: wordProgressLabel(picks),
-    wordIndex: String(wordIndex),
-    wordCount: String(jobs.length),
-    runPicks: String(runPicks),
-    totalNeeded: String(totalNeeded),
-    status,
-  });
-}
+const totalNeeded = buildAnalyzeRandomOccurrenceJobs(db, options).reduce(
+  (sum, job) => sum + job.needed,
+  0,
+);
 
 if (totalNeeded === 0) {
   console.log(
-    `Nothing to do — no picks needed for rank ${START_INDEX}–${END_INDEX}.`
+    `Nothing to do — no picks needed for rank ${options.startIndex}–${options.endIndex}.`,
   );
   db.close();
   process.exit(0);
 }
 
-const bar = new SingleBar({
-  format:
-    'Analyze |{bar}| {percentage}% | #{rank} "{word}" {wordProgress} | ' +
-    "word {wordIndex}/{wordCount} | picks +{runPicks}/{totalNeeded} | {status} | ETA {eta_formatted}",
-  hideCursor: true,
-});
+let bar: SingleBar | undefined;
 
-bar.start(totalNeeded, 0, {
-  rank: "—",
-  word: "…",
-  wordProgress: "—",
-  wordIndex: "0",
-  wordCount: String(jobs.length),
-  runPicks: "0",
-  totalNeeded: String(totalNeeded),
-  status: "starting",
-});
-
-let runPicks = 0;
-
-for (let i = 0; i < jobs.length; i += 1) {
-  const job = jobs[i]!;
-  const wordIndex = i + 1;
-
-  if (!job.indexed) {
-    refreshBar(bar, runPicks, job, wordIndex, 0, "skip — not indexed");
-    continue;
-  }
-
-  if (job.needed === 0) {
-    refreshBar(
-      bar,
-      runPicks,
-      job,
-      wordIndex,
-      job.initialPicks,
-      "skip — at target"
-    );
-    continue;
-  }
-
-  let drawAttempts = 0;
-  const maxAttempts = job.needed * MAX_DRAW_ATTEMPTS_PER_SAMPLE;
-  let picks = job.initialPicks;
-
-  refreshBar(bar, runPicks, job, wordIndex, picks, "drawing");
-
-  while (picks < SAMPLE_PER_WORD && drawAttempts < maxAttempts) {
-    drawAttempts += 1;
-    const before = picks;
-    const hit = await drawRandomWordOccurrence(db, job.word);
-
-    await processCorpusSensePicks({
-      headword: job.word,
-      english: hit.english,
-      spanish: hit.spanish,
-      corpus: hit.corpus,
-      occInLine: hit.occInLine,
+const result = await runAnalyzeRandomOccurrences(db, options, (progress) => {
+  if (!bar) {
+    bar = new SingleBar({
+      format:
+        'Analyze |{bar}| {percentage}% | #{rank} "{word}" {wordProgress} | ' +
+        "word {wordIndex}/{wordCount} | picks +{runPicks}/{totalNeeded} | {status} | ETA {eta_formatted}",
+      hideCursor: true,
     });
-
-    picks = countCorpusSensePicks(db, job.word);
-    const newPicks = picks - before;
-    if (newPicks > 0) {
-      runPicks += newPicks;
-      totalNewOccurrences += newPicks;
-    }
-
-    refreshBar(bar, runPicks, job, wordIndex, picks, "drawing");
+    bar.start(progress.totalNeeded, 0, {
+      rank: "—",
+      word: "…",
+      wordProgress: "—",
+      wordIndex: "0",
+      wordCount: String(progress.wordCount),
+      runPicks: "0",
+      totalNeeded: String(progress.totalNeeded),
+      status: "starting",
+    });
   }
 
-  if (picks < SAMPLE_PER_WORD) {
-    warnings.push(
-      `#${job.rank} "${job.word}": ${picks}/${SAMPLE_PER_WORD} after ${drawAttempts} draw(s)`
-    );
-  }
-}
+  const pct = Math.min(
+    100,
+    Math.round((100 * progress.picks) / progress.targetSamples),
+  );
+  bar.update(progress.runPicks, {
+    rank: String(progress.rank),
+    word: progress.word,
+    wordProgress: `${progress.picks}/${progress.targetSamples} (${pct}%)`,
+    wordIndex: String(progress.wordIndex),
+    wordCount: String(progress.wordCount),
+    runPicks: String(progress.runPicks),
+    totalNeeded: String(progress.totalNeeded),
+    status: progress.status,
+  });
+});
 
-bar.stop();
+bar?.stop();
 
 console.log(
-  `Done — ${totalNewOccurrences} new pick(s) stored` +
-    (totalSkippedWords > 0
-      ? `, ${totalSkippedWords} word(s) already at target`
-      : "")
+  `Done — ${result.totalNewOccurrences} new pick(s) stored` +
+    (result.totalSkippedWords > 0
+      ? `, ${result.totalSkippedWords} word(s) already at target`
+      : ""),
 );
 
-for (const line of warnings) {
+for (const line of result.warnings) {
   console.log(`  warning: ${line} (draws may not yield markable occurrences)`);
 }
 

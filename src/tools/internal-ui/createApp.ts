@@ -11,6 +11,7 @@ import { clearCorpusSenseAnalysis } from "../db/clearCorpusSenseAnalysis.js";
 import { openAnalysisDb } from "../db/sqlite.js";
 import { getDictionaryDefinitions } from "../lexicon/dictionaryDefinitions.js";
 import { listWordCountsPage } from "../db/wordCounts.js";
+import { registerAnalyzeRandomOccurrencesRoute } from "./registerAnalyzeRandomOccurrencesRoute.js";
 import { registerCorpusSenseOccurrenceReprocessRoute } from "./registerCorpusSenseOccurrenceReprocessRoute.js";
 
 export function createInternalUiApp() {
@@ -90,6 +91,7 @@ export function createInternalUiApp() {
   );
 
   registerCorpusSenseOccurrenceReprocessRoute(app, db);
+  registerAnalyzeRandomOccurrencesRoute(app, db);
 
   return app;
 }

@@ -5,6 +5,7 @@ import {
   fetchCorpusSenseEstimatedCounts,
 } from "../api/client.js";
 import type { CorpusSenseEstimatedCountRow } from "../api/types.js";
+import { AnalyzeRandomOccurrencesDialog } from "../components/analyze-random-occurrences/AnalyzeRandomOccurrencesDialog.js";
 import { SenseEstimatedCountsList } from "../components/corpus-sense-estimated-counts/SenseEstimatedCountsList.js";
 
 function mergeVisibleCorpusSenseEstimatedCounts(
@@ -57,6 +58,7 @@ export function CorpusSenseEstimatedCountsPage() {
   const [error, setError] = useState<string | undefined>();
   const [hideSingleSampleRows, setHideSingleSampleRows] = useState(false);
   const [clearBusy, setClearBusy] = useState(false);
+  const [analyzeDialogOpen, setAnalyzeDialogOpen] = useState(false);
 
   const loadCounts = () =>
     fetchCorpusSenseEstimatedCounts().then((data) => {
@@ -131,15 +133,31 @@ export function CorpusSenseEstimatedCountsPage() {
             , sorted by estimated count (descending). Null definition IDs are kept.
           </p>
         </div>
-        <button
-          type="button"
-          className="rounded border border-red-700 bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-40"
-          disabled={clearBusy}
-          onClick={() => void handleClearAnalysis()}
-        >
-          {clearBusy ? "Clearing…" : "Clear analysis"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="rounded border border-stone-800 bg-stone-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-stone-900 disabled:opacity-40"
+            disabled={clearBusy}
+            onClick={() => setAnalyzeDialogOpen(true)}
+          >
+            Analyze occurrences
+          </button>
+          <button
+            type="button"
+            className="rounded border border-red-700 bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-40"
+            disabled={clearBusy}
+            onClick={() => void handleClearAnalysis()}
+          >
+            {clearBusy ? "Clearing…" : "Clear analysis"}
+          </button>
+        </div>
       </header>
+
+      <AnalyzeRandomOccurrencesDialog
+        open={analyzeDialogOpen}
+        onClose={() => setAnalyzeDialogOpen(false)}
+        onComplete={() => void loadCounts()}
+      />
 
       {error ? (
         <p className="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
