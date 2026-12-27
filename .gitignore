@@ -10,7 +10,10 @@ corpus/OpenSubtitles.en-es.es
 corpus/de-en.txt.zip
 corpus/OpenSubtitles.de-en.en
 corpus/OpenSubtitles.de-en.de
+corpus/en-ko.txt.zip
+corpus/OpenSubtitles.en-ko.*
 dictionary/kaikki.org-dictionary-*.jsonl
+dictionary/kiwi/
 corpus/_preview/
 *.log
 .env

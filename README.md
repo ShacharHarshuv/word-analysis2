@@ -37,6 +37,16 @@ Set `CORPUS_LANGUAGE=de` (default `es`) for any script or the internal UI. Uses 
 
 Split verbs count as one word (`ruf mich an` → `ruf an`). `build-word-counts` also splits compounds the dictionary lacks into their two parts (`Zeugenstand` → `zeugen` + `stand`).
 
+## Korean
+
+Set `CORPUS_LANGUAGE=ko`. Uses `data/word-analysis.ko.sqlite` and `.index-ko/` folders.
+
+- `corpus/`: `en-ko.txt.zip` from [OPUS OpenSubtitles](https://opus.nlpl.eu/OpenSubtitles.php)
+- `dictionary/`: `kaikki.org-dictionary-Korean.jsonl` from [Kaikki](https://kaikki.org/dictionary/Korean/index.html)
+- `dictionary/kiwi/`: the model files inside the [`kiwipiepy_model`](https://pypi.org/project/kiwipiepy-model/) package, same version as `kiwi-nlp`
+
+[Kiwi](https://github.com/bab2min/Kiwi) splits words into morphemes and gives verbs their dictionary form (`먹었어` → `먹다` + `었` + `어`). Noun + `하다` counts as one word (`사랑해` → `사랑하다` + `어`).
+
 ## Minimal bootstrap
 
 ```bash

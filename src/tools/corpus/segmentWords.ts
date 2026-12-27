@@ -1,6 +1,7 @@
-import { language } from "../language.js";
+import { language, languageCode } from "../language.js";
 import { splitVerbParticles, splitVerbs } from "../lexicon/splitVerbs.js";
 import { compoundParts } from "./compoundParts.js";
+import { segmentKorean } from "./segmentKorean.js";
 
 type WordRange = [start: number, end: number];
 
@@ -26,6 +27,9 @@ export function segmentTokens(text: string) {
 
 /** Tokens with compounds left whole; the compound list is built from their counts. */
 export function segmentUnsplitTokens(text: string) {
+  if (languageCode === "ko") {
+    return segmentKorean(text);
+  }
   const normalized = normalizeWordToken(text);
   const tokens: WordToken[] = [];
   for (const match of normalized.matchAll(language.wordPattern)) {

@@ -30,13 +30,7 @@ export async function pickDictionaryDefinition(input: {
     },
     questions: {
       matching_sense: choice(
-        `Which dictionary sense best matches how \`headword\` is used in \`${sourceKey}\`? ` +
-          `In \`english\`, find the word or phrase that translates the emphasized token in \`${sourceKey}\`, when there is one. ` +
-          "Use that English wording as a hint: when a sense's gloss or examples give an English equivalent (e.g. \"of\"), " +
-          "prefer senses whose equivalent appears in `english` at the matching spot. " +
-          "When `headword` has no separate equivalent in `english`, ignore the English-word hint and choose from context and the sense glosses. " +
-          "When one listed sense fits, pick that sense — not `no_sense_fits`. " +
-          "Pick `no_sense_fits` only when `headword`'s use here is not covered by any listed sense.",
+        languageCode === "ko" ? koreanQuestion : question,
         buildSenseCriteria(definitions)
       ),
     },
@@ -57,14 +51,37 @@ export async function pickDictionaryDefinition(input: {
 
 const noSenseFitsKey = "no_sense_fits";
 
+const question =
+  `Which dictionary sense best matches how \`headword\` is used in \`${sourceKey}\`? ` +
+  `In \`english\`, find the word or phrase that translates the emphasized token in \`${sourceKey}\`, when there is one. ` +
+  "Use that English wording as a hint: when a sense's gloss or examples give an English equivalent (e.g. \"of\"), " +
+  "prefer senses whose equivalent appears in `english` at the matching spot. " +
+  "When `headword` has no separate equivalent in `english`, ignore the English-word hint and choose from context and the sense glosses. " +
+  "When one listed sense fits, pick that sense — not `no_sense_fits`. " +
+  "Pick `no_sense_fits` only when `headword`'s use here is not covered by any listed sense.";
+
+const koreanQuestion =
+  "Which dictionary sense best matches how `headword` is used in `korean`? Judge by the emphasized token in `korean`. " +
+  "`english` is a subtitle translation: it is often loose, or belongs to a neighbouring line, so use it only when it helps to tell senses apart, and never as a reason to reject a sense. " +
+  "`headword` may be an ending or particle inside a longer word; then judge its grammatical function. " +
+  "When several senses are similar, pick the closest one. " +
+  "Pick `no_sense_fits` only when `headword` has a clearly different meaning or function here than every listed sense.";
+
+const noSenseFits =
+  `How \`headword\` is used in \`${sourceKey}\` here is not described by any listed sense. ` +
+  `Do not pick this when a listed sense matches (including via an English equivalent in \`english\`${language.noSenseHint}).`;
+
+const koreanNoSenseFits =
+  "Every listed sense is clearly wrong for `headword` here, for example because it is part of a name or of another word. " +
+  "Do not pick this because `english` does not match, because a sense is only roughly right, or because several senses fit equally well.";
+
 function buildSenseCriteria(definitions: InflectedDefinition[]) {
   const criteria: ChoiceCriteria = {};
   for (const [index, def] of definitions.entries()) {
     criteria[senseKey(index)] = formatSenseCriterion(def);
   }
   criteria[noSenseFitsKey] =
-    `How \`headword\` is used in \`${sourceKey}\` here is not described by any listed sense. ` +
-    `Do not pick this when a listed sense matches (including via an English equivalent in \`english\`${language.noSenseHint}).`;
+    languageCode === "ko" ? koreanNoSenseFits : noSenseFits;
   return criteria;
 }
 
