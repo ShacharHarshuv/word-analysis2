@@ -16,6 +16,7 @@ export function exportCorpusSenseEstimatedCountsXlsx(
     Rank: row.rank,
     Word: formatDictionaryDisplayWord(row.headword, row.definition),
     Headword: row.headword,
+    Inflection: row.definition?.inflectionNote ?? "",
     Sense: row.definition?.meaning ?? "",
     "Sense ID": row.dictionaryDefinitionId ?? "",
     Estimated: row.estimatedCount,

@@ -3,13 +3,15 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { language, languageCode } from "../language.js";
 import { clearCorpusOccurrenceIndex } from "./corpusOccurrenceIndex.js";
 
 export const schemaVersion = 8;
 
 const defaultDbPath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../../data/word-analysis.sqlite",
+  "../../../data",
+  language.dbFileName,
 );
 
 export function resolveAnalysisDbPath(dbPath?: string) {
@@ -17,7 +19,7 @@ export function resolveAnalysisDbPath(dbPath?: string) {
     return path.resolve(dbPath);
   }
   const fromEnv = process.env.WORD_ANALYSIS_DB_PATH;
-  if (fromEnv) {
+  if (fromEnv && languageCode === "es") {
     return path.resolve(fromEnv);
   }
   return path.resolve(defaultDbPath);

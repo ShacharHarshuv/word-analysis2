@@ -145,11 +145,11 @@ function collectLineOccurrences(
     if (entry === undefined) {
       continue;
     }
+    const occInLine = perWordOccInLine.get(entry.wordId) ?? 0;
+    perWordOccInLine.set(entry.wordId, occInLine + 1);
     if (!shouldKeepOccurrence(entry.keepProbability)) {
       continue;
     }
-    const occInLine = perWordOccInLine.get(entry.wordId) ?? 0;
-    perWordOccInLine.set(entry.wordId, occInLine + 1);
     const occSerial = serials[entry.wordId] ?? 0;
     serials[entry.wordId] = occSerial + 1;
     pending.push([entry.wordId, occSerial, lineIndex, occInLine]);

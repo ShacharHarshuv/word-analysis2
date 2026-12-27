@@ -1,14 +1,19 @@
 import { choice, type ChoiceCriteria } from "@typesafe-ai/sdk";
 
 import type { DictionaryDefinition } from "../lexicon/dictionaryDefinitions.js";
+import { language, languageCode } from "../language.js";
 import { getTypeSafeClient } from "./client.js";
+
+const sourceKey = language.name.toLowerCase();
+
+type InflectedDefinition = DictionaryDefinition & { inflectionNote?: string };
 
 /** One of `input.definitions`, or `null` if none fit. */
 export async function pickDictionaryDefinition(input: {
   headword: string;
   spanishMarked: string;
   english: string;
-  definitions: DictionaryDefinition[];
+  definitions: InflectedDefinition[];
 }) {
   const { headword, spanishMarked, english, definitions } = input;
 
@@ -20,13 +25,13 @@ export async function pickDictionaryDefinition(input: {
   const { answers } = await client.systemOne({
     state: {
       headword,
-      spanish: spanishMarked,
+      [sourceKey]: spanishMarked,
       english,
     },
     questions: {
       matching_sense: choice(
-        "Which dictionary sense best matches how `headword` is used in `spanish`? " +
-          "In `english`, find the word or phrase that translates the emphasized token in `spanish`, when there is one. " +
+        `Which dictionary sense best matches how \`headword\` is used in \`${sourceKey}\`? ` +
+          `In \`english\`, find the word or phrase that translates the emphasized token in \`${sourceKey}\`, when there is one. ` +
           "Use that English wording as a hint: when a sense's gloss or examples give an English equivalent (e.g. \"of\"), " +
           "prefer senses whose equivalent appears in `english` at the matching spot. " +
           "When `headword` has no separate equivalent in `english`, ignore the English-word hint and choose from context and the sense glosses. " +
@@ -52,14 +57,14 @@ export async function pickDictionaryDefinition(input: {
 
 const noSenseFitsKey = "no_sense_fits";
 
-function buildSenseCriteria(definitions: DictionaryDefinition[]) {
+function buildSenseCriteria(definitions: InflectedDefinition[]) {
   const criteria: ChoiceCriteria = {};
   for (const [index, def] of definitions.entries()) {
     criteria[senseKey(index)] = formatSenseCriterion(def);
   }
   criteria[noSenseFitsKey] =
-    "How `headword` is used in `spanish` here is not described by any listed sense. " +
-    "Do not pick this when a listed sense matches (including via an English equivalent in `english`, or compound-noun `de`).";
+    `How \`headword\` is used in \`${sourceKey}\` here is not described by any listed sense. ` +
+    `Do not pick this when a listed sense matches (including via an English equivalent in \`english\`${language.noSenseHint}).`;
   return criteria;
 }
 
@@ -74,8 +79,13 @@ function senseKey(index: number) {
   return `sense_${index}`;
 }
 
-function formatSenseCriterion(def: DictionaryDefinition) {
+function formatSenseCriterion(def: InflectedDefinition) {
   const lines = [`[${def.word} · ${def.partOfSpeech}] ${def.meaning}`];
+  if (language.detailedInflection && def.inflectionNote) {
+    lines.push(
+      `This gloss is for the base form; \`headword\` is an inflected or derived form of it, also when used as an adverb or noun: ${def.inflectionNote}`,
+    );
+  }
   if (def.synonyms.length > 0) {
     lines.push(`Synonyms: ${def.synonyms.join(", ")}`);
   }
@@ -89,5 +99,5 @@ function formatExampleLine(
   index: number,
   ex: { spanish: string; english: string }
 ) {
-  return `Example ${index + 1}: [ES] ${ex.spanish} | [EN] ${ex.english}`;
+  return `Example ${index + 1}: [${languageCode.toUpperCase()}] ${ex.spanish} | [EN] ${ex.english}`;
 }

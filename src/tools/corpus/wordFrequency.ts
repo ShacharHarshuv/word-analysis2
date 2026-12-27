@@ -15,7 +15,7 @@ import {
 } from "../db/wordCountBuild.js";
 import { byteLines, countLinesInFile } from "./byteLines.js";
 import { getCorpusTextPaths } from "./index.js";
-import { segmentWords } from "./segmentWords.js";
+import { segmentUnsplitTokens } from "./segmentWords.js";
 
 export type { CorpusWordCountSide };
 
@@ -48,7 +48,7 @@ type ScanFile = {
 
 function countLine(pending: Map<string, number>, line: string) {
   let tokens = 0;
-  for (const word of segmentWords(line)) {
+  for (const { word } of segmentUnsplitTokens(line)) {
     pending.set(word, (pending.get(word) ?? 0) + 1);
     tokens += 1;
   }

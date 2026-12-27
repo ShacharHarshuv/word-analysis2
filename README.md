@@ -28,6 +28,15 @@ Local TypeScript tooling for parallel-corpus word sense analysis. See [AGENTS.md
 | `corpus/.index/` | `npm run index-corpus` |
 | `dictionary/.index/` | First dictionary lookup / analysis |
 
+## German
+
+Set `CORPUS_LANGUAGE=de` (default `es`) for any script or the internal UI. Uses its own database (`data/word-analysis.de.sqlite`; `WORD_ANALYSIS_DB_PATH` applies to Spanish only) and `.index-de/` folders.
+
+- `corpus/`: `de-en.txt.zip` from [OPUS OpenSubtitles](https://opus.nlpl.eu/OpenSubtitles.php), or the extracted `OpenSubtitles.de-en.de` + `.en`
+- `dictionary/`: `kaikki.org-dictionary-German.jsonl` from [Kaikki](https://kaikki.org/dictionary/German/index.html)
+
+Split verbs count as one word (`ruf mich an` → `ruf an`). `build-word-counts` also splits compounds the dictionary lacks into their two parts (`Zeugenstand` → `zeugen` + `stand`).
+
 ## Minimal bootstrap
 
 ```bash
