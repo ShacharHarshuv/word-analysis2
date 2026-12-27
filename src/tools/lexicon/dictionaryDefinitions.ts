@@ -509,7 +509,9 @@ export async function getDictionaryDefinitions(
       merged.push(...definitions);
     }
   }
-  return merged;
+  return merged.filter(
+    ({ id }, i) => merged.findIndex((other) => other.id === id) === i,
+  );
 }
 
 let sharedDb: Database.Database | undefined;
