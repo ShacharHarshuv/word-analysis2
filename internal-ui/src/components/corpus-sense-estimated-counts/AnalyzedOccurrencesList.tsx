@@ -43,7 +43,7 @@ export function AnalyzedOccurrencesList({
   return (
     <div className={rootClass}>
       <div className={headerClass}>
-        <span>Spanish</span>
+        <span>Original</span>
         <span className="border-l border-stone-200 pl-3">English</span>
         {showActions ? <span className="sr-only">Actions</span> : null}
       </div>

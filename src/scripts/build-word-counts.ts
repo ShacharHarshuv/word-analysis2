@@ -1,6 +1,9 @@
 import "../loadEnv.js";
 
+import { mergeCompoundCounts } from "../tools/corpus/mergeCompoundCounts.js";
 import { buildCorpusWordCounts } from "../tools/corpus/wordFrequency.js";
+import { openAnalysisDb } from "../tools/db/sqlite.js";
+import { language } from "../tools/language.js";
 
 const maxLinesRaw = process.env.WORD_COUNT_MAX_LINES;
 const maxLines =
@@ -29,3 +32,10 @@ console.log(
     `${result.totalTokens.toLocaleString()} tokens, ` +
     `${result.uniqueWords.toLocaleString()} unique words → ${result.dbPath}`,
 );
+
+if (language.splitsWords) {
+  const db = openAnalysisDb();
+  const compounds = await mergeCompoundCounts(db);
+  console.log(`Merged ${compounds.length.toLocaleString()} compounds into their parts.`);
+  db.close();
+}

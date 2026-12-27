@@ -7,7 +7,6 @@ import {
 } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import type Database from "better-sqlite3";
 
@@ -21,9 +20,14 @@ import {
   type SurfaceDictionaryChoice,
 } from "../db/dictionaryDefinitions.js";
 import { openAnalysisDb } from "../db/sqlite.js";
+import { language } from "../language.js";
+import {
+  defaultDictionaryDir,
+  dictionaryFileName,
+} from "./readDictionaryEntries.js";
+import { splitVerbs } from "./splitVerbs.js";
 
-const indexDirName = ".index";
-const dictionaryFileName = "kaikki.org-dictionary-Spanish.jsonl";
+const { indexDirName } = language;
 const progressInterval = 100_000;
 
 export type DictionaryExample = {
@@ -60,6 +64,7 @@ type KaikkiSense = {
   examples?: KaikkiExample[];
   tags?: string[];
   form_of?: KaikkiFormOf[];
+  alt_of?: KaikkiFormOf[];
   links?: KaikkiLink[];
 };
 
@@ -68,7 +73,7 @@ type KaikkiForm = {
   tags?: string[];
 };
 
-type KaikkiEntry = {
+export type KaikkiEntry = {
   word: string;
   pos: string;
   senses: KaikkiSense[];
@@ -84,11 +89,6 @@ type KaikkiIndexMeta = {
   lineOffsetsPath: string;
   wordIndexPath: string;
 };
-
-const defaultDictionaryDir = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../dictionary",
-);
 
 let cachedMeta: KaikkiIndexMeta | undefined;
 let cachedWordIndex: WordIndex | undefined;
@@ -218,12 +218,21 @@ function isFormOfSense(sense: KaikkiSense) {
   return (sense.form_of?.length ?? 0) > 0;
 }
 
+function isAlternativeForm(sense: KaikkiSense) {
+  return (
+    language.expandsAlternativeForms &&
+    sense.alt_of !== undefined &&
+    sense.tags?.includes("alternative") &&
+    !sense.tags.includes("obsolete")
+  );
+}
+
 function lemmaInIndex(word: string, wordIndex: WordIndex) {
   return wordIndex[word.toLowerCase()] !== undefined;
 }
 
 function resolveFormOfLemma(sense: KaikkiSense, wordIndex: WordIndex) {
-  for (const form of sense.form_of ?? []) {
+  for (const form of sense.form_of ?? sense.alt_of ?? []) {
     if (lemmaInIndex(form.word, wordIndex)) {
       return form.word;
     }
@@ -233,7 +242,7 @@ function resolveFormOfLemma(sense: KaikkiSense, wordIndex: WordIndex) {
     if (typeof target !== "string") {
       continue;
     }
-    if (link[1]?.endsWith("#Spanish") && lemmaInIndex(target, wordIndex)) {
+    if (link[1]?.endsWith(`#${language.name}`) && lemmaInIndex(target, wordIndex)) {
       return target;
     }
   }
@@ -245,27 +254,41 @@ function choiceDedupKey(def: DictionaryDefinition) {
 }
 
 function dedupeChoices(choices: SurfaceDictionaryChoice[]) {
-  const seen = new Set<string>();
-  const out: SurfaceDictionaryChoice[] = [];
+  const byKey = new Map<string, SurfaceDictionaryChoice>();
   for (const choice of choices) {
     const key = choiceDedupKey(choice.definition);
-    if (seen.has(key)) {
-      continue;
+    const seen = byKey.get(key);
+    if (!seen) {
+      byKey.set(key, { ...choice });
+    } else if (language.detailedInflection && seen.inflectionNote) {
+      seen.inflectionNote = joinInflectionNotes(
+        seen.inflectionNote,
+        choice.inflectionNote,
+      );
     }
-    seen.add(key);
-    out.push(choice);
   }
-  return out;
+  return [...byKey.values()];
 }
 
-function expandVerbFormOfSense(
+function joinInflectionNotes(notes: string, note = "") {
+  const reading = note.replace(/^.*inflection of [^:]*:?(; )?/, "");
+  return !reading || notes.includes(reading) ? notes : `${notes}; ${reading}`;
+}
+
+/** Wiktionary often files a form and its lemma under different ones of these: "viele" adj, "viel" det. */
+const declinedPos = new Set(["adj", "det", "num", "pron"]);
+
+function expandFormOfSense(
   meta: KaikkiIndexMeta,
   wordIndex: WordIndex,
   surfaceEntry: KaikkiEntry,
   sense: KaikkiSense,
-) {
+): SurfaceDictionaryChoice[] {
   const lemma = resolveFormOfLemma(sense, wordIndex);
-  if (!lemma) {
+  if (
+    !lemma ||
+    (surfaceEntry.pos === "pron" && language.unexpandedPronouns.includes(lemma))
+  ) {
     return [];
   }
   const inflectionNote = senseMeaning(sense);
@@ -274,27 +297,44 @@ function expandVerbFormOfSense(
     return [];
   }
 
-  const choices: SurfaceDictionaryChoice[] = [];
-  for (const lineIndex of lineIndices) {
-    const lemmaEntry = readKaikkiEntry(meta, lineIndex);
-    if (lemmaEntry.pos !== surfaceEntry.pos) {
-      continue;
+  const isDeclined = declinedPos.has(surfaceEntry.pos);
+  const lemmaEntries = lineIndices
+    .map((lineIndex) => readKaikkiEntry(meta, lineIndex))
+    .filter(
+      (entry) =>
+        entry.word === lemma &&
+        (entry.pos === surfaceEntry.pos ||
+          (isDeclined && declinedPos.has(entry.pos))) &&
+        !(
+          entry.pos === "pron" &&
+          language.unexpandedPronouns.includes(lemma.toLowerCase())
+        ),
+    );
+
+  return lemmaEntries.flatMap((lemmaEntry) => {
+    // "letzten" is a form of "letzter", itself a form of "letzte".
+    if (
+      (isDeclined ||
+        (isAlternativeForm(sense) &&
+          language.expandedFormPos.includes(surfaceEntry.pos))) &&
+      lemmaEntry.senses.every(isFormOfSense)
+    ) {
+      return lemmaEntry.senses
+        .filter(
+          (formSense) => resolveFormOfLemma(formSense, wordIndex) !== lemma,
+        )
+        .flatMap((formSense) =>
+          expandFormOfSense(meta, wordIndex, lemmaEntry, formSense),
+        )
+        .map((choice) => ({ ...choice, inflectionNote }));
     }
-    for (const lemmaSense of lemmaEntry.senses) {
-      if (isFormOfSense(lemmaSense)) {
-        continue;
-      }
-      const def = senseToDefinition(lemmaEntry, lemmaSense, lemma);
-      if (!def) {
-        continue;
-      }
-      choices.push({
-        definition: def,
-        inflectionNote,
+    return lemmaEntry.senses
+      .filter((lemmaSense) => !isFormOfSense(lemmaSense))
+      .flatMap((lemmaSense) => {
+        const definition = senseToDefinition(lemmaEntry, lemmaSense, lemma);
+        return definition ? [{ definition, inflectionNote }] : [];
       });
-    }
-  }
-  return choices;
+  });
 }
 
 function surfaceEntryChoices(
@@ -305,19 +345,18 @@ function surfaceEntryChoices(
 ) {
   const choices: SurfaceDictionaryChoice[] = [];
   for (const sense of entry.senses) {
-    if (isFormOfSense(sense) && entry.pos === "verb") {
-      const expanded = expandVerbFormOfSense(meta, wordIndex, entry, sense);
+    if (
+      isAlternativeForm(sense) ||
+      (isFormOfSense(sense) && language.expandedFormPos.includes(entry.pos))
+    ) {
+      const expanded = expandFormOfSense(meta, wordIndex, entry, sense);
       if (expanded.length > 0) {
         choices.push(...expanded);
         continue;
       }
     }
 
-    const def = senseToDefinition(
-      entry,
-      sense,
-      isFormOfSense(sense) ? surface : entry.word,
-    );
+    const def = senseToDefinition(entry, sense, entry.word);
     if (!def) {
       continue;
     }
@@ -348,7 +387,7 @@ async function buildIndex(dictionaryDir: string) {
   let lineCount = 0;
 
   console.log(
-    `Building Kaikki Spanish index (one-time pass over ${dictionaryFileName})…`,
+    `Building Kaikki ${language.name} index (one-time pass over ${dictionaryFileName})…`,
   );
 
   for await (const { start, line } of byteLines(dictPath)) {
@@ -501,7 +540,36 @@ async function fetchSurfaceDictionaryChoices(
       const entry = readKaikkiEntry(meta, lineIndex);
       choices.push(...surfaceEntryChoices(meta, wordIndex, key, entry));
     }
+    // Wiktionary lists "verdammte" only as a verb form, and "nächste" only under "nah", not "nächster".
+    const pos = new Set(choices.map((choice) => choice.definition.partOfSpeech));
+    if (
+      language.adjectiveEnding?.test(key) &&
+      (pos.has("adj") || (pos.has("verb") && pos.size === 1))
+    ) {
+      const stem = key.replace(language.adjectiveEnding, "");
+      const lemma = pos.has("adj") ? `${stem}er` : stem;
+      choices.push(
+        ...expandFormOfSense(
+          meta,
+          wordIndex,
+          { word: key, pos: "adj", senses: [] },
+          { glosses: [`inflection of ${lemma}`], form_of: [{ word: lemma }] },
+        ),
+      );
+    }
     return dedupeChoices(choices);
+  }
+
+  const splitVerb = splitVerbs.get(key);
+  if (splitVerb) {
+    return splitVerb.lemmas.flatMap(({ lemma, inflectionNote }) =>
+      expandFormOfSense(
+        meta,
+        wordIndex,
+        { word: key, pos: "verb", senses: [] },
+        { glosses: [inflectionNote], form_of: [{ word: lemma }] },
+      ),
+    );
   }
 
   if (!key.includes(" ")) {

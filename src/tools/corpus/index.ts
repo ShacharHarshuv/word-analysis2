@@ -26,6 +26,7 @@ import {
   scanLineStarts,
   type LineStartRecord,
 } from "./byteLines.js";
+import { language, languageCode } from "../language.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -34,8 +35,8 @@ const corpusDir = path.join(
   "../../../corpus",
 );
 
-const indexDirName = ".index";
-const mosesZipName = "en-es.txt.zip";
+const { indexDirName, corpusPair } = language;
+const mosesZipName = `${corpusPair}.txt.zip`;
 type CorpusSources =
   | { kind: "tab"; filePath: string }
   | { kind: "moses"; englishPath: string; spanishPath: string };
@@ -91,15 +92,15 @@ async function fingerprintForSources(sources: CorpusSources) {
 function findMosesPair(names: string[]) {
   const english = names.find(
     (name) =>
-      name.endsWith(".en-es.en") ||
-      name.endsWith(".en-es.en.gz") ||
-      (name.endsWith(".en.gz") && name.includes("en-es")),
+      name.endsWith(`.${corpusPair}.en`) ||
+      name.endsWith(`.${corpusPair}.en.gz`) ||
+      (name.endsWith(".en.gz") && name.includes(corpusPair)),
   );
   const spanish = names.find(
     (name) =>
-      name.endsWith(".en-es.es") ||
-      name.endsWith(".en-es.es.gz") ||
-      (name.endsWith(".es.gz") && name.includes("en-es")),
+      name.endsWith(`.${corpusPair}.${languageCode}`) ||
+      name.endsWith(`.${corpusPair}.${languageCode}.gz`) ||
+      (name.endsWith(`.${languageCode}.gz`) && name.includes(corpusPair)),
   );
   if (english && spanish) {
     return { english, spanish };
@@ -134,11 +135,11 @@ async function ensureMosesExtracted(corpusDir: string) {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
-  const enMember = members.find((member) => member.endsWith(".en-es.en"));
-  const esMember = members.find((member) => member.endsWith(".en-es.es"));
+  const enMember = members.find((member) => member.endsWith(`.${corpusPair}.en`));
+  const esMember = members.find((member) => member.endsWith(`.${corpusPair}.${languageCode}`));
   if (!enMember || !esMember) {
     throw new Error(
-      `${mosesZipName} does not contain *.en-es.en and *.en-es.es members`,
+      `${mosesZipName} does not contain *.${corpusPair}.en and *.${corpusPair}.${languageCode} members`,
     );
   }
 
@@ -155,7 +156,7 @@ async function resolveCorpusSources(corpusDir: string): Promise<CorpusSources> {
   const names = await readdir(corpusDir);
   const hasFile = (name: string) => names.includes(name);
 
-  const tabCandidates = ["en-es.txt.gz", "pairs.txt.gz"].filter(hasFile);
+  const tabCandidates = [`${corpusPair}.txt.gz`, "pairs.txt.gz"].filter(hasFile);
   if (tabCandidates[0]) {
     return { kind: "tab", filePath: path.join(corpusDir, tabCandidates[0]) };
   }
@@ -169,17 +170,17 @@ async function resolveCorpusSources(corpusDir: string): Promise<CorpusSources> {
     };
   }
 
-  if (hasFile("en.txt.gz") && hasFile("es.txt.gz")) {
+  if (hasFile("en.txt.gz") && hasFile(`${languageCode}.txt.gz`)) {
     return {
       kind: "moses",
       englishPath: path.join(corpusDir, "en.txt.gz"),
-      spanishPath: path.join(corpusDir, "es.txt.gz"),
+      spanishPath: path.join(corpusDir, `${languageCode}.txt.gz`),
     };
   }
 
   throw new Error(
-    "No supported corpus found in corpus/. Add Moses files (*.en-es.en + *.en-es.es), " +
-      `${mosesZipName}, or tab-separated en-es.txt.gz.`,
+    `No supported corpus found in corpus/. Add Moses files (*.${corpusPair}.en + *.${corpusPair}.${languageCode}), ` +
+      `${mosesZipName}, or tab-separated ${corpusPair}.txt.gz.`,
   );
 }
 

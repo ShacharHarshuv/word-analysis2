@@ -251,9 +251,8 @@ export function storeSurfaceDictionaryLookup(
     const stored: StoredDictionaryDefinition[] = [];
     for (const [sortOrder, choice] of choices.entries()) {
       const def = choice.definition;
-      const defHeadword = normalizeHeadword(def.word);
       const existing = findId.get(
-        defHeadword,
+        def.word,
         def.partOfSpeech,
         def.meaning,
       ) as { id: number } | undefined;
@@ -261,7 +260,7 @@ export function storeSurfaceDictionaryLookup(
         existing?.id ??
         Number(
           insertDefinition.run(
-            defHeadword,
+            def.word,
             def.partOfSpeech,
             def.meaning,
             JSON.stringify(def.synonyms),
@@ -278,7 +277,7 @@ export function storeSurfaceDictionaryLookup(
 
       stored.push({
         id: definitionId,
-        word: defHeadword,
+        word: def.word,
         partOfSpeech: def.partOfSpeech,
         meaning: def.meaning,
         synonyms: def.synonyms,

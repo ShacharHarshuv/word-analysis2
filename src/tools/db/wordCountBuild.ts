@@ -81,8 +81,8 @@ export function readWordCountBuild(
 }
 
 export function resetWordCountBuild(db: Database.Database) {
-  db.exec("DELETE FROM word_counts");
   clearCorpusOccurrenceIndex(db);
+  db.exec("DELETE FROM word_counts");
   db.prepare("DELETE FROM word_count_build WHERE id = 1").run();
 }
 
