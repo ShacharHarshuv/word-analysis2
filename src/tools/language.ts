@@ -32,6 +32,21 @@ const languages = {
     detailedInflection: true,
     splitsWords: true,
   },
+  ko: {
+    name: "Korean",
+    corpusPair: "en-ko",
+    indexDirName: ".index-ko",
+    dbFileName: "word-analysis.ko.sqlite",
+    noSenseHint: "",
+    /** Unused: Kiwi segments Korean. */
+    wordPattern: /[\p{L}\p{N}]+/gu,
+    expandedFormPos: [] as string[],
+    unexpandedPronouns: [] as string[],
+    expandsAlternativeForms: false,
+    adjectiveEnding: undefined,
+    detailedInflection: false,
+    splitsWords: false,
+  },
 };
 
 export const languageCode = (process.env.CORPUS_LANGUAGE ??

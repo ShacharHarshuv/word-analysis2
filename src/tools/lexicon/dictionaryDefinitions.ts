@@ -20,7 +20,8 @@ import {
   type SurfaceDictionaryChoice,
 } from "../db/dictionaryDefinitions.js";
 import { openAnalysisDb } from "../db/sqlite.js";
-import { language } from "../language.js";
+import { language, languageCode } from "../language.js";
+import { koreanDictionaryEntries } from "./koreanDictionaryEntries.js";
 import {
   defaultDictionaryDir,
   dictionaryFileName,
@@ -532,6 +533,16 @@ async function fetchSurfaceDictionaryChoices(
 
   const meta = await ensureIndex(dictionaryDir);
   const wordIndex = await loadWordIndex(meta);
+  if (languageCode === "ko") {
+    const lookup = (headword: string) =>
+      (wordIndex[headword] ?? []).map((line) => readKaikkiEntry(meta, line));
+    return dedupeChoices(
+      koreanDictionaryEntries(key, lookup).flatMap((entry) =>
+        surfaceEntryChoices(meta, wordIndex, key, entry),
+      ),
+    );
+  }
+
   const lineIndices = wordIndex[key];
 
   if (lineIndices?.length) {
