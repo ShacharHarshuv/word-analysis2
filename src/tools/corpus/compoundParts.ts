@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,5 +21,6 @@ export const compoundParts = new Map<string, Parts>(
 );
 
 export function writeCompoundParts(compounds: [string, Parts][]) {
+  mkdirSync(path.dirname(compoundsPath), { recursive: true });
   writeFileSync(compoundsPath, JSON.stringify(compounds));
 }
